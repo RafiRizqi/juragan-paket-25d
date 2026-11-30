@@ -1,6 +1,8 @@
 import { BOX_CATALOG } from '../data/catalog';
 import { useGameStore } from '../store/useGameStore';
 import type { BoxSize } from '../types/game.types';
+import { WallDetails } from './WallDetails';
+import { CornerSupplies, StorageRack } from './WarehouseRacks';
 
 const PARCEL_SCALE = 0.42;
 
@@ -54,27 +56,43 @@ export function WarehouseRoom() {
       {/* Lantai ruangan (permukaan atas di Y = -1.8) */}
       <mesh position={[0, -1.9, 0]} receiveShadow>
         <boxGeometry args={[12, 0.2, 12]} />
-        <meshStandardMaterial color="#cbd5e1" />
+        <meshStandardMaterial color="#d6d3d1" />
       </mesh>
 
       {/* Dinding belakang (-Z) */}
       <mesh position={[0, 1.2, -5]} receiveShadow>
         <boxGeometry args={[12, 6, 0.25]} />
-        <meshStandardMaterial color="#f1f5f9" />
+        <meshStandardMaterial color="#f5f0e6" />
       </mesh>
       <mesh position={[0, -1.68, -4.86]} receiveShadow>
         <boxGeometry args={[12, 0.24, 0.06]} />
-        <meshStandardMaterial color="#94a3b8" />
+        <meshStandardMaterial color="#64748b" />
       </mesh>
 
       {/* Dinding kiri (-X) */}
       <mesh position={[-5, 1.2, 0]} receiveShadow>
         <boxGeometry args={[0.25, 6, 12]} />
-        <meshStandardMaterial color="#e2e8f0" />
+        <meshStandardMaterial color="#ebe3d5" />
       </mesh>
       <mesh position={[-4.86, -1.68, 0]} receiveShadow>
         <boxGeometry args={[0.06, 0.24, 12]} />
-        <meshStandardMaterial color="#94a3b8" />
+        <meshStandardMaterial color="#64748b" />
+      </mesh>
+
+      {/* Detail dinding (jendela, papan jadwal kiriman, poster gudang) */}
+      <WallDetails />
+
+      {/* 2 rak besi besar stok gudang di sepanjang dinding belakang */}
+      <StorageRack position={[-1.65, -1.8, -4.25]} variant={0} />
+      <StorageRack position={[1.35, -1.8, -4.25]} variant={1} />
+
+      {/* Tumpukan kardus lipat & gulungan bubble wrap di pojok ruangan */}
+      <CornerSupplies position={[-4.0, -1.8, -3.55]} />
+
+      {/* Marka lantai kuning zona keranjang kurir */}
+      <mesh position={[3.2, -1.795, 0]} receiveShadow>
+        <boxGeometry args={[2.15, 0.01, 2.35]} />
+        <meshStandardMaterial color="#f59e0b" />
       </mesh>
 
       {/* Keranjang paket siap kirim di sisi kanan meja */}

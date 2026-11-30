@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { BOX_CATALOG } from '../data/catalog';
 import { useGameStore } from '../store/useGameStore';
 import type { OrderItem } from '../types/game.types';
+import { DeskTools } from './DeskTools';
 
 const DESK_LEGS: [number, number, number][] = [
   [-2.0, -1.0, -1.1],
@@ -100,6 +101,9 @@ export function PackingDesk() {
         <boxGeometry args={[2.1, 0.015, 2.0]} />
         <meshStandardMaterial color="#475569" />
       </mesh>
+
+      {/* Dispenser lakban kuning & printer resi kecil di sudut meja */}
+      <DeskTools />
 
       {/* Barang pesanan yang belum dimasukkan (sisi kiri meja) */}
       {stagingItems.map((item, idx) => (
