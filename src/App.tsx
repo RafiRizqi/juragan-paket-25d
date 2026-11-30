@@ -1,5 +1,6 @@
 import { DioramaCanvas } from './scene/DioramaCanvas';
 import { ActionDock } from './ui/ActionDock';
+import { DailySummaryModal } from './ui/DailySummaryModal';
 import { OrderTicket } from './ui/OrderTicket';
 import { TopHud } from './ui/TopHud';
 
@@ -10,6 +11,7 @@ export default function App() {
       <TopHud />
       <OrderTicket />
       <ActionDock />
+      <DailySummaryModal />
     </main>
   );
 }

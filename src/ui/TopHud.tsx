@@ -1,4 +1,6 @@
-import { Package, PackageCheck, RotateCcw, Star, Wallet, X } from 'lucide-react';
+import { useEffect } from 'react';
+import { Clock, Package, PackageCheck, Pause, Play, RotateCcw, Star, Truck, Wallet, X } from 'lucide-react';
+import { TIME_MINUTES_PER_REAL_SECOND, formatGameTime, getNextPickupMinutes } from '../data/time';
 import { useGameStore } from '../store/useGameStore';
 import type { GameFeedback, PackingStep } from '../types/game.types';
 
@@ -25,8 +27,24 @@ export function TopHud() {
   const step = useGameStore((s) => s.step);
   const dispatchedPackages = useGameStore((s) => s.dispatchedPackages);
   const feedback = useGameStore((s) => s.feedback);
+  const dayNumber = useGameStore((s) => s.dayNumber);
+  const currentTimeMinutes = useGameStore((s) => s.currentTimeMinutes);
+  const isTimePaused = useGameStore((s) => s.isTimePaused);
+  const isDayEnded = useGameStore((s) => s.isDayEnded);
+  const tickTime = useGameStore((s) => s.tickTime);
+  const toggleTimePause = useGameStore((s) => s.toggleTimePause);
   const clearFeedback = useGameStore((s) => s.clearFeedback);
   const resetGame = useGameStore((s) => s.resetGame);
+
+  useEffect(() => {
+    if (isTimePaused || isDayEnded) return;
+    const id = window.setInterval(() => tickTime(TIME_MINUTES_PER_REAL_SECOND), 1000);
+    return () => window.clearInterval(id);
+  }, [isTimePaused, isDayEnded, tickTime]);
+
+  const nextPickup = getNextPickupMinutes(currentTimeMinutes);
+  const minsLeft = Math.max(0, Math.ceil(nextPickup - currentTimeMinutes));
+  const pickupUrgent = !isDayEnded && minsLeft <= 20;
 
   return (
     <header className="pointer-events-none fixed inset-x-4 top-4 z-10 flex items-start justify-between gap-3">
@@ -38,30 +56,59 @@ export function TopHud() {
         </span>
       </div>
 
-      {feedback && (
-        <div
-          className={`pointer-events-auto flex max-w-md items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-medium shadow-lg ring-1 backdrop-blur ${FEEDBACK_STYLES[feedback.type]}`}
-        >
-          <span>{feedback.message}</span>
+      <div className="flex flex-col items-center gap-2">
+        <div className="pointer-events-auto flex items-center gap-2.5 rounded-2xl bg-slate-900/90 px-3.5 py-2 text-xs font-semibold text-white shadow-lg ring-1 ring-white/15 backdrop-blur">
+          <span className="rounded-md bg-amber-500/20 px-2 py-0.5 text-amber-300">Hari {dayNumber}</span>
+          <div className="flex items-center gap-1.5 border-r border-white/15 pr-2.5">
+            <Clock className="h-4 w-4 text-sky-300" />
+            <span className="font-mono text-sm">{formatGameTime(currentTimeMinutes)}</span>
+          </div>
+          <div
+            className={`flex items-center gap-1.5 border-r border-white/15 pr-2.5 ${
+              pickupUrgent ? 'text-rose-300' : 'text-emerald-300'
+            }`}
+          >
+            <Truck className="h-4 w-4" />
+            <span>
+              Pick-up {formatGameTime(nextPickup)} ({minsLeft}m)
+            </span>
+          </div>
           <button
             type="button"
-            onClick={clearFeedback}
-            aria-label="Tutup pesan"
-            className="rounded p-0.5 opacity-80 hover:bg-black/15 hover:opacity-100"
+            disabled={isDayEnded}
+            onClick={toggleTimePause}
+            title={isTimePaused ? 'Lanjutkan Waktu' : 'Jeda Waktu'}
+            className="rounded-lg p-1 text-slate-300 transition hover:bg-white/10 hover:text-white disabled:opacity-40"
           >
-            <X className="h-3.5 w-3.5" />
+            {isTimePaused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
           </button>
         </div>
-      )}
+
+        {feedback && (
+          <div
+            className={`pointer-events-auto flex max-w-md items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-medium shadow-lg ring-1 backdrop-blur ${FEEDBACK_STYLES[feedback.type]}`}
+          >
+            <span>{feedback.message}</span>
+            <button
+              type="button"
+              onClick={clearFeedback}
+              aria-label="Tutup pesan"
+              className="rounded p-0.5 opacity-80 hover:bg-black/15 hover:opacity-100"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
+      </div>
 
       <div className="pointer-events-auto flex items-center gap-2 rounded-2xl bg-slate-900/90 px-3.5 py-2 text-xs font-semibold text-white shadow-lg ring-1 ring-white/15 backdrop-blur">
-        <div className="flex items-center gap-1.5 pr-2 border-r border-white/15">
+        <div className="flex items-center gap-1.5 border-r border-white/15 pr-2">
           <Wallet className="h-4 w-4 text-emerald-400" />
           <span>Rp {balance.toLocaleString('id-ID')}</span>
         </div>
 
         <div
-          className={`flex items-center gap-1.5 pr-2 border-r border-white/15 ${
+          className={`flex items-center gap-1.5 border-r border-white/15 pr-2 ${
             reputation < 60 ? 'text-rose-400' : 'text-amber-300'
           }`}
         >
@@ -69,7 +116,7 @@ export function TopHud() {
           <span>{reputation}/100</span>
         </div>
 
-        <div className="flex items-center gap-1.5 pr-2 border-r border-white/15 text-sky-300">
+        <div className="flex items-center gap-1.5 border-r border-white/15 pr-2 text-sky-300">
           <PackageCheck className="h-4 w-4" />
           <span>{dispatchedPackages.length}</span>
         </div>

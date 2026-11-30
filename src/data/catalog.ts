@@ -6,6 +6,7 @@ import type {
   Order,
   OrderItem,
 } from '../types/game.types';
+import { DAY_START_MINUTES, assignOrderDeadline } from './time';
 
 export const INITIAL_BALANCE = 100_000;
 export const INITIAL_REPUTATION = 100;
@@ -23,6 +24,8 @@ export const PENALTIES = {
   OVERSIZED_BOX_FEE: 3_000,
   MISSING_BUBBLE_PAYOUT_RATIO: 0.5,
   MISSING_BUBBLE_REPUTATION: -10,
+  LATE_DELIVERY_FEE: 4_000,
+  LATE_DELIVERY_REPUTATION: -8,
   PERFECT_ORDER_REPUTATION: 2,
 } as const;
 
@@ -175,7 +178,7 @@ function pickRandom<T>(list: readonly T[]): T {
 }
 
 /** Generates a random order containing 1 to 3 items from ITEM_CATALOG. */
-export function generateOrder(sequenceNumber: number): Order {
+export function generateOrder(sequenceNumber: number, currentMinutes = DAY_START_MINUTES): Order {
   const itemCount = Math.floor(Math.random() * 3) + 1;
   const orderId = `RESI-${String(sequenceNumber).padStart(4, '0')}`;
 
@@ -206,9 +209,10 @@ export function generateOrder(sequenceNumber: number): Order {
     totalVolume,
     hasFragile,
     basePayout: itemsValue + ORDER_HANDLING_BONUS,
+    pickupDeadlineMinutes: assignOrderDeadline(currentMinutes),
   };
 }
 
-export function generateInitialQueue(count = 3, startSeq = 1): Order[] {
-  return Array.from({ length: count }, (_, idx) => generateOrder(startSeq + idx));
+export function generateInitialQueue(count = 3, startSeq = 1, currentMinutes = DAY_START_MINUTES): Order[] {
+  return Array.from({ length: count }, (_, idx) => generateOrder(startSeq + idx, currentMinutes));
 }

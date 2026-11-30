@@ -55,6 +55,7 @@ export interface Order {
   totalVolume: number;
   hasFragile: boolean;
   basePayout: number;
+  pickupDeadlineMinutes: number;
 }
 
 export interface MaterialStock {
@@ -68,7 +69,7 @@ export interface MaterialStock {
 export type MaterialKey = keyof MaterialStock;
 
 export interface DispatchPenalty {
-  code: 'OVERSIZED_BOX' | 'MISSING_BUBBLE_WRAP';
+  code: 'OVERSIZED_BOX' | 'MISSING_BUBBLE_WRAP' | 'LATE_DELIVERY';
   label: string;
   moneyDeduction: number;
   reputationDeduction: number;
@@ -101,6 +102,19 @@ export interface GameFeedback {
   message: string;
 }
 
+export interface DailyStats {
+  day: number;
+  startBalance: number;
+  startReputation: number;
+  ordersCompleted: number;
+  perfectOrders: number;
+  lateOrders: number;
+  grossRevenue: number;
+  materialExpenses: number;
+  lateFineExpenses: number;
+  penaltyDeductions: number;
+}
+
 export interface GameState {
   balance: number;
   reputation: number;
@@ -117,6 +131,11 @@ export interface GameState {
   dispatchedPackages: DispatchedPackage[];
   lastDispatchResult: DispatchResult | null;
   feedback: GameFeedback | null;
+  dayNumber: number;
+  currentTimeMinutes: number;
+  isTimePaused: boolean;
+  isDayEnded: boolean;
+  dailyStats: DailyStats;
 }
 
 export interface GameActions {
@@ -130,6 +149,9 @@ export interface GameActions {
   printLabelAndDispatch: () => void;
   returnToIdle: () => void;
   restockMaterial: (key: MaterialKey, quantity: number) => void;
+  tickTime: (deltaMinutes?: number) => void;
+  toggleTimePause: () => void;
+  startNextDay: () => void;
   clearFeedback: () => void;
   resetGame: () => void;
 }

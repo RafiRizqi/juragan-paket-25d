@@ -1,5 +1,6 @@
-import { AlertTriangle, CheckCircle2, Circle, ClipboardList, MapPin, PackageCheck, User } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Circle, ClipboardList, Clock, MapPin, PackageCheck, User } from 'lucide-react';
 import { BOX_CATALOG } from '../data/catalog';
+import { formatGameTime } from '../data/time';
 import { useGameStore } from '../store/useGameStore';
 
 const PANEL_CLASS =
@@ -16,6 +17,21 @@ function SummaryRow({ label, value, valueClass = '' }: { label: string; value: s
   );
 }
 
+function DeadlineBadge({ deadline, now }: { deadline: number; now: number }) {
+  const late = now > deadline;
+  const soon = !late && deadline - now <= 25;
+  return (
+    <span
+      className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-bold ${
+        late ? 'bg-rose-100 text-rose-700' : soon ? 'bg-amber-100 text-amber-800' : 'bg-sky-100 text-sky-700'
+      }`}
+    >
+      <Clock className="h-2.5 w-2.5" />
+      {late ? `Terlambat (${formatGameTime(deadline)})` : `Batas ${formatGameTime(deadline)}`}
+    </span>
+  );
+}
+
 export function OrderTicket() {
   const step = useGameStore((s) => s.step);
   const orderQueue = useGameStore((s) => s.orderQueue);
@@ -25,6 +41,7 @@ export function OrderTicket() {
   const isBubbleWrapped = useGameStore((s) => s.isBubbleWrapped);
   const currentOrderMaterialCost = useGameStore((s) => s.currentOrderMaterialCost);
   const lastDispatchResult = useGameStore((s) => s.lastDispatchResult);
+  const currentTimeMinutes = useGameStore((s) => s.currentTimeMinutes);
   const takeOrder = useGameStore((s) => s.takeOrder);
   const insertItem = useGameStore((s) => s.insertItem);
   const returnToIdle = useGameStore((s) => s.returnToIdle);
@@ -37,35 +54,25 @@ export function OrderTicket() {
             <ClipboardList className="h-4 w-4 text-amber-600" />
             <span className="text-sm">Antrean Pesanan</span>
           </div>
-          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">
-            {orderQueue.length} order
-          </span>
+          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">{orderQueue.length} order</span>
         </div>
-
         <div className="space-y-2.5">
           {orderQueue.map((order) => (
             <div key={order.id} className="rounded-xl border border-slate-200 bg-slate-50/80 p-3">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-bold text-slate-900">{order.id}</span>
-                <div className="flex items-center gap-1.5">
-                  {order.hasFragile && (
-                    <span className="rounded bg-rose-100 px-1.5 py-0.5 text-[10px] font-bold text-rose-700">FRAGILE</span>
-                  )}
-                  <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-semibold text-slate-700">
-                    Vol {order.totalVolume}
-                  </span>
+                <div className="flex items-center gap-1">
+                  {order.hasFragile && <span className="rounded bg-rose-100 px-1.5 py-0.5 text-[10px] font-bold text-rose-700">FRAGILE</span>}
+                  <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-semibold text-slate-700">Vol {order.totalVolume}</span>
                 </div>
               </div>
-              <div className="mt-1 text-xs text-slate-600">{order.customerName} • {order.destination}</div>
+              <div className="mt-1 flex items-center justify-between gap-1 text-xs text-slate-600">
+                <span className="truncate">{order.customerName} • {order.destination}</span>
+                <DeadlineBadge deadline={order.pickupDeadlineMinutes} now={currentTimeMinutes} />
+              </div>
               <div className="mt-2 flex items-center justify-between">
-                <span className="text-xs font-semibold text-emerald-700">
-                  {order.items.length} item • {fmt(order.basePayout)}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => takeOrder(order.id)}
-                  className="rounded-lg bg-amber-500 px-2.5 py-1 text-xs font-bold text-slate-950 transition hover:bg-amber-400"
-                >
+                <span className="text-xs font-semibold text-emerald-700">{order.items.length} item • {fmt(order.basePayout)}</span>
+                <button type="button" onClick={() => takeOrder(order.id)} className="rounded-lg bg-amber-500 px-2.5 py-1 text-xs font-bold text-slate-950 transition hover:bg-amber-400">
                   Terima Order
                 </button>
               </div>
@@ -85,7 +92,6 @@ export function OrderTicket() {
           <PackageCheck className="h-5 w-5" />
           <span className="text-sm">Ringkasan {r.orderId}</span>
         </div>
-
         <div className="space-y-1.5 rounded-xl bg-slate-50 p-3 text-xs">
           <SummaryRow label="Kardus Dipakai" value={`${r.boxSize} (Rekomendasi: ${r.recommendedBoxSize})`} valueClass="font-semibold" />
           <SummaryRow label="Bayaran Dasar" value={fmt(r.basePayout)} />
@@ -101,31 +107,19 @@ export function OrderTicket() {
             valueClass={`font-bold ${r.reputationDelta >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}
           />
         </div>
-
         {r.penalties.length > 0 && (
           <div className="mt-3 space-y-1 rounded-xl bg-rose-50 p-2.5 text-xs text-rose-700 ring-1 ring-rose-200">
             <div className="font-bold">Catatan Penalti:</div>
-            {r.penalties.map((p) => (
-              <div key={p.code}>• {p.label}</div>
-            ))}
+            {r.penalties.map((p) => <div key={p.code}>• {p.label}</div>)}
           </div>
         )}
-
         <div className="mt-3 flex gap-2">
           {nextOrder && (
-            <button
-              type="button"
-              onClick={() => takeOrder(nextOrder.id)}
-              className="flex-1 rounded-xl bg-amber-500 px-3 py-2 text-xs font-bold text-slate-950 transition hover:bg-amber-400"
-            >
+            <button type="button" onClick={() => takeOrder(nextOrder.id)} className="flex-1 rounded-xl bg-amber-500 px-3 py-2 text-xs font-bold text-slate-950 transition hover:bg-amber-400">
               Terima Order
             </button>
           )}
-          <button
-            type="button"
-            onClick={returnToIdle}
-            className="rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
-          >
+          <button type="button" onClick={returnToIdle} className="rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100">
             Lihat Antrean
           </button>
         </div>
@@ -139,7 +133,10 @@ export function OrderTicket() {
     <aside className={PANEL_CLASS}>
       <div className="flex items-start justify-between gap-2">
         <div>
-          <div className="text-xs font-bold text-amber-600">{activeOrder.id}</div>
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs font-bold text-amber-600">{activeOrder.id}</span>
+            <DeadlineBadge deadline={activeOrder.pickupDeadlineMinutes} now={currentTimeMinutes} />
+          </div>
           <div className="mt-0.5 flex items-center gap-1 text-sm font-bold text-slate-900">
             <User className="h-3.5 w-3.5 text-slate-500" />
             <span>{activeOrder.customerName}</span>
@@ -151,9 +148,7 @@ export function OrderTicket() {
         </div>
         <div className="text-right">
           <div className="text-xs font-bold text-emerald-700">{fmt(activeOrder.basePayout)}</div>
-          <div className="mt-1 rounded bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
-            Total Vol: {activeOrder.totalVolume}
-          </div>
+          <div className="mt-1 rounded bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700">Total Vol: {activeOrder.totalVolume}</div>
         </div>
       </div>
 
@@ -165,9 +160,7 @@ export function OrderTicket() {
       )}
 
       <div className="mt-3">
-        <div className="mb-1.5 text-xs font-bold text-slate-700">
-          Daftar Barang ({insertedItemIds.length}/{activeOrder.items.length})
-        </div>
+        <div className="mb-1.5 text-xs font-bold text-slate-700">Daftar Barang ({insertedItemIds.length}/{activeOrder.items.length})</div>
         <div className="space-y-1.5">
           {activeOrder.items.map((item) => {
             const inserted = insertedItemIds.includes(item.instanceId);
@@ -179,20 +172,14 @@ export function OrderTicket() {
                 disabled={!canInsert}
                 onClick={() => insertItem(item.instanceId)}
                 className={`flex w-full items-center justify-between rounded-xl border px-2.5 py-2 text-left text-xs transition ${
-                  inserted
-                    ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                    : canInsert
-                      ? 'border-amber-300 bg-amber-50/70 hover:bg-amber-100'
-                      : 'border-slate-200 bg-slate-50 text-slate-600'
+                  inserted ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : canInsert ? 'border-amber-300 bg-amber-50/70 hover:bg-amber-100' : 'border-slate-200 bg-slate-50 text-slate-600'
                 }`}
               >
                 <div className="flex items-center gap-2">
                   <span className="h-3 w-3 rounded-full ring-1 ring-black/15" style={{ backgroundColor: item.color }} />
                   <div>
                     <div className="font-semibold">{item.name}</div>
-                    <div className="text-[11px] text-slate-500">
-                      Vol {item.size} {item.fragile ? '• Fragile' : ''}
-                    </div>
+                    <div className="text-[11px] text-slate-500">Vol {item.size} {item.fragile ? '• Fragile' : ''}</div>
                   </div>
                 </div>
                 {inserted ? <CheckCircle2 className="h-4 w-4 text-emerald-600" /> : <Circle className="h-4 w-4 text-slate-400" />}
@@ -203,18 +190,9 @@ export function OrderTicket() {
       </div>
 
       <div className="mt-3 grid grid-cols-3 gap-1.5 rounded-xl bg-slate-100 p-2 text-center text-[11px]">
-        <div>
-          <div className="text-slate-500">Kardus</div>
-          <div className="font-bold">{selectedBox ? BOX_CATALOG[selectedBox].label : '-'}</div>
-        </div>
-        <div>
-          <div className="text-slate-500">Bubble</div>
-          <div className="font-bold">{isBubbleWrapped ? 'Ya' : 'Belum'}</div>
-        </div>
-        <div>
-          <div className="text-slate-500">Material</div>
-          <div className="font-bold">{fmt(currentOrderMaterialCost)}</div>
-        </div>
+        <div><div className="text-slate-500">Kardus</div><div className="font-bold">{selectedBox ? BOX_CATALOG[selectedBox].label : '-'}</div></div>
+        <div><div className="text-slate-500">Bubble</div><div className="font-bold">{isBubbleWrapped ? 'Ya' : 'Belum'}</div></div>
+        <div><div className="text-slate-500">Material</div><div className="font-bold">{fmt(currentOrderMaterialCost)}</div></div>
       </div>
     </aside>
   );
