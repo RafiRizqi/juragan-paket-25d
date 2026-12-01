@@ -1,21 +1,30 @@
 import { OrthographicCamera } from '@react-three/drei';
-import { Canvas } from '@react-three/fiber';
+import { Canvas, useThree } from '@react-three/fiber';
 import { PackingDesk } from './PackingDesk';
 import { WarehouseRoom } from './WarehouseRoom';
+
+function ResponsiveCamera() {
+  const size = useThree((s) => s.size);
+  const zoom = Math.max(46, Math.min(82, Math.min(size.width / 17.5, size.height / 10.5)));
+
+  return (
+    <OrthographicCamera
+      makeDefault
+      position={[10, 10, 10]}
+      zoom={zoom}
+      near={-50}
+      far={100}
+      onUpdate={(cam) => cam.lookAt(0, 0, 0)}
+    />
+  );
+}
 
 export function DioramaCanvas() {
   return (
     <Canvas shadows dpr={[1, 2]} className="h-full w-full">
       <color attach="background" args={['#e7e0d6']} />
 
-      <OrthographicCamera
-        makeDefault
-        position={[10, 10, 10]}
-        zoom={68}
-        near={-50}
-        far={100}
-        onUpdate={(cam) => cam.lookAt(0, 0, 0)}
-      />
+      <ResponsiveCamera />
 
       <ambientLight intensity={0.28} color="#fff7ed" />
       <hemisphereLight args={['#fffbeb', '#94a3b8', 0.65]} />

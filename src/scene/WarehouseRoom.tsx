@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { BOX_CATALOG } from '../data/catalog';
 import { useGameStore } from '../store/useGameStore';
 import type { BoxSize } from '../types/game.types';
@@ -6,7 +7,7 @@ import { CornerSupplies, StorageRack } from './WarehouseRacks';
 
 const PARCEL_SCALE = 0.42;
 
-function DispatchedParcel({
+const DispatchedParcel = memo(function DispatchedParcel({
   boxSize,
   hasPenalty,
   index,
@@ -46,7 +47,7 @@ function DispatchedParcel({
       </mesh>
     </group>
   );
-}
+});
 
 export function WarehouseRoom() {
   const dispatchedPackages = useGameStore((s) => s.dispatchedPackages);

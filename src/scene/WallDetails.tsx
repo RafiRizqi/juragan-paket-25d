@@ -1,3 +1,5 @@
+import { memo } from 'react';
+
 const SCHEDULE_ROWS = [
   { y: 0.2, color: '#facc15', w: 1.12 },
   { y: -0.02, color: '#38bdf8', w: 0.96 },
@@ -5,7 +7,7 @@ const SCHEDULE_ROWS = [
   { y: -0.46, color: '#fb7185', w: 0.88 },
 ];
 
-export function WallDetails() {
+export const WallDetails = memo(function WallDetails() {
   return (
     <group>
       {/* Jendela industri di dinding kiri (-X) */}
@@ -98,4 +100,4 @@ export function WallDetails() {
       </group>
     </group>
   );
-}
+});

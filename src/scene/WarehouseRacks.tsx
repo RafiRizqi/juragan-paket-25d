@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import type { Vec3 } from '../types/game.types';
 
 interface StockItemSpec {
@@ -44,7 +45,7 @@ const RACK_ITEMS_B: StockItemSpec[] = [
   { pos: [0.48, 3.16, 0], size: [0.76, 0.4, 0.56], color: '#b45309' },
 ];
 
-export function StorageRack({ position, variant = 0 }: { position: Vec3; variant?: 0 | 1 }) {
+export const StorageRack = memo(function StorageRack({ position, variant = 0 }: { position: Vec3; variant?: 0 | 1 }) {
   const items = variant === 0 ? RACK_ITEMS_A : RACK_ITEMS_B;
 
   return (
@@ -81,11 +82,11 @@ export function StorageRack({ position, variant = 0 }: { position: Vec3; variant
       ))}
     </group>
   );
-}
+});
 
 const CARDBOARD_COLORS = ['#c68b59', '#d4a373', '#b67c4a'];
 
-export function CornerSupplies({ position }: { position: Vec3 }) {
+export const CornerSupplies = memo(function CornerSupplies({ position }: { position: Vec3 }) {
   return (
     <group position={position}>
       {/* Palet kayu alas tumpukan kardus lipat */}
@@ -136,4 +137,4 @@ export function CornerSupplies({ position }: { position: Vec3 }) {
       ))}
     </group>
   );
-}
+});

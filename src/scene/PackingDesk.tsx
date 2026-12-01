@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useFrame } from '@react-three/fiber';
+import { useEffect, useRef, useState } from 'react';
+import * as THREE from 'three';
 import { BOX_CATALOG } from '../data/catalog';
 import { useGameStore } from '../store/useGameStore';
 import type { OrderItem } from '../types/game.types';
@@ -10,7 +12,6 @@ const DESK_LEGS: [number, number, number][] = [
   [-2.0, -1.0, 1.1],
   [2.0, -1.0, 1.1],
 ];
-
 const STAGING_Z = [-0.72, 0, 0.72];
 const BOX_WALL = 0.05;
 const INSIDE_SLOTS: [number, number][] = [
@@ -33,24 +34,36 @@ function ItemMesh({
   onSelect?: () => void;
 }) {
   const [hovered, setHovered] = useState(false);
+  const groupRef = useRef<THREE.Group>(null);
   const [w, h, d] = item.dimensions;
   const sw = w * scale;
   const sh = h * scale;
   const sd = d * scale;
 
+  useEffect(() => {
+    if (groupRef.current) groupRef.current.scale.setScalar(0.65);
+  }, []);
+
+  useFrame((_, delta) => {
+    const g = groupRef.current;
+    if (!g) return;
+    const step = Math.min(1, delta * 12);
+    const targetY = position[1] + (hovered && clickable ? 0.08 : 0);
+    g.position.y = THREE.MathUtils.lerp(g.position.y, targetY, step);
+    const nextScale = THREE.MathUtils.lerp(g.scale.x, 1, step);
+    g.scale.setScalar(nextScale);
+  });
+
   return (
     <group
+      ref={groupRef}
       position={position}
-      onClick={clickable && onSelect ? (e) => { e.stopPropagation(); onSelect(); } : undefined}
+      onClick={clickable && onSelect ? (e) => { e.stopPropagation(); document.body.style.cursor = 'auto'; onSelect(); } : undefined}
       onPointerOver={clickable ? (e) => { e.stopPropagation(); setHovered(true); document.body.style.cursor = 'pointer'; } : undefined}
       onPointerOut={clickable ? () => { setHovered(false); document.body.style.cursor = 'auto'; } : undefined}
     >
       <mesh castShadow receiveShadow>
-        {item.shape === 'cylinder' ? (
-          <cylinderGeometry args={[sw / 2, sw / 2, sh, 20]} />
-        ) : (
-          <boxGeometry args={[sw, sh, sd]} />
-        )}
+        {item.shape === 'cylinder' ? <cylinderGeometry args={[sw / 2, sw / 2, sh, 20]} /> : <boxGeometry args={[sw, sh, sd]} />}
         <meshStandardMaterial color={hovered ? '#fde047' : item.color} />
       </mesh>
       {item.fragile && (
@@ -61,6 +74,20 @@ function ItemMesh({
       )}
     </group>
   );
+}
+
+function AnimatedBoxGroup({ boxKey, children }: { boxKey: string; children: React.ReactNode }) {
+  const ref = useRef<THREE.Group>(null);
+  useEffect(() => {
+    if (ref.current) ref.current.scale.setScalar(0.78);
+  }, [boxKey]);
+  useFrame((_, delta) => {
+    const g = ref.current;
+    if (!g) return;
+    const next = THREE.MathUtils.lerp(g.scale.x, 1, Math.min(1, delta * 12));
+    g.scale.setScalar(next);
+  });
+  return <group ref={ref} position={[0.3, 0, 0]}>{children}</group>;
 }
 
 export function PackingDesk() {
@@ -88,24 +115,19 @@ export function PackingDesk() {
         <boxGeometry args={[4.4, 0.2, 2.6]} />
         <meshStandardMaterial color="#b45309" />
       </mesh>
-
       {DESK_LEGS.map((pos, idx) => (
         <mesh key={idx} position={pos} castShadow receiveShadow>
           <boxGeometry args={[0.18, 1.6, 0.18]} />
           <meshStandardMaterial color="#334155" />
         </mesh>
       ))}
-
-      {/* Alas matras packing di tengah meja */}
       <mesh position={[0.3, 0.0075, 0]} receiveShadow>
         <boxGeometry args={[2.1, 0.015, 2.0]} />
         <meshStandardMaterial color="#475569" />
       </mesh>
 
-      {/* Dispenser lakban kuning & printer resi kecil di sudut meja */}
       <DeskTools />
 
-      {/* Barang pesanan yang belum dimasukkan (sisi kiri meja) */}
       {stagingItems.map((item, idx) => (
         <ItemMesh
           key={item.instanceId}
@@ -116,9 +138,8 @@ export function PackingDesk() {
         />
       ))}
 
-      {/* Kardus aktif di atas matras packing */}
-      {showBox && boxSpec && (
-        <group position={[0.3, 0, 0]}>
+      {showBox && boxSpec && selectedBox && (
+        <AnimatedBoxGroup boxKey={`${activeOrder?.id ?? 'none'}-${selectedBox}`}>
           <mesh position={[0, BOX_WALL / 2, 0]} castShadow receiveShadow>
             <boxGeometry args={[bw, BOX_WALL, bd]} />
             <meshStandardMaterial color={boxSpec.color} />
@@ -143,14 +164,7 @@ export function PackingDesk() {
           {insertedItems.map((item, idx) => {
             const [sx, sz] = INSIDE_SLOTS[idx % INSIDE_SLOTS.length];
             const itemY = BOX_WALL + (item.dimensions[1] * 0.72) / 2;
-            return (
-              <ItemMesh
-                key={item.instanceId}
-                item={item}
-                position={[sx * (bw / 1.3), itemY, sz * (bd / 1.3)]}
-                scale={0.72}
-              />
-            );
+            return <ItemMesh key={item.instanceId} item={item} position={[sx * (bw / 1.3), itemY, sz * (bd / 1.3)]} scale={0.72} />;
           })}
 
           {isBubbleWrapped && (
@@ -178,7 +192,7 @@ export function PackingDesk() {
               )}
             </>
           )}
-        </group>
+        </AnimatedBoxGroup>
       )}
     </group>
   );

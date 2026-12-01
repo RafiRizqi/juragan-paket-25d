@@ -3,8 +3,11 @@ import { ActionDock } from './ui/ActionDock';
 import { DailySummaryModal } from './ui/DailySummaryModal';
 import { OrderTicket } from './ui/OrderTicket';
 import { TopHud } from './ui/TopHud';
+import { useKeyboardShortcuts } from './ui/useKeyboardShortcuts';
 
 export default function App() {
+  useKeyboardShortcuts();
+
   return (
     <main className="relative h-screen w-screen overflow-hidden bg-slate-200">
       <DioramaCanvas />

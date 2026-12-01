@@ -31,6 +31,7 @@ import type {
   GameStore,
   MaterialKey,
 } from '../types/game.types';
+import { playSfx } from '../utils/sfx';
 
 export type { GameActions, GameState, GameStore } from '../types/game.types';
 
@@ -101,6 +102,7 @@ export const useGameStore = create<GameStore>()((set, get) => ({
     if (isDayEnded || (step !== 'IDLE' && step !== 'DISPATCHED')) return;
     const chosenOrder = orderQueue.find((o) => o.id === orderId);
     if (!chosenOrder) return;
+    playSfx('click');
 
     set({
       activeOrder: chosenOrder,
@@ -124,7 +126,11 @@ export const useGameStore = create<GameStore>()((set, get) => ({
     if (state.isDayEnded || state.step !== 'SELECT_BOX' || !state.activeOrder) return;
     const box = BOX_CATALOG[size];
     const spent = spendMaterial(state, boxSizeToMaterialKey(size), box.cost, box.label);
-    if ('type' in spent) return set({ feedback: spent });
+    if ('type' in spent) {
+      playSfx('error');
+      return set({ feedback: spent });
+    }
+    playSfx('click');
     set({ ...spent, selectedBox: size, step: 'INSERT_ITEMS', feedback: { type: 'info', message: `${box.label} dipilih. Masukkan semua barang pesanan.` } });
   },
 
@@ -134,7 +140,11 @@ export const useGameStore = create<GameStore>()((set, get) => ({
     if (state.isDayEnded || !canChange || !state.activeOrder || newSize === state.selectedBox) return;
     const box = BOX_CATALOG[newSize];
     const spent = spendMaterial(state, boxSizeToMaterialKey(newSize), box.cost, box.label);
-    if ('type' in spent) return set({ feedback: spent });
+    if ('type' in spent) {
+      playSfx('error');
+      return set({ feedback: spent });
+    }
+    playSfx('click');
     set({ ...spent, selectedBox: newSize, feedback: { type: 'warning', message: `Kardus diganti ke ${box.label}. Biaya kardus sebelumnya hangus.` } });
   },
 
@@ -143,6 +153,7 @@ export const useGameStore = create<GameStore>()((set, get) => ({
     if (isDayEnded || step !== 'INSERT_ITEMS' || !activeOrder) return;
     if (!activeOrder.items.some((item) => item.instanceId === instanceId) || insertedItemIds.includes(instanceId)) return;
 
+    playSfx('pop');
     const nextInserted = [...insertedItemIds, instanceId];
     const allInserted = nextInserted.length === activeOrder.items.length;
     set({
@@ -163,13 +174,18 @@ export const useGameStore = create<GameStore>()((set, get) => ({
     const state = get();
     if (state.isDayEnded || state.step !== 'WRAP_BUBBLE') return;
     const spent = spendMaterial(state, 'bubbleWrap', MATERIAL_COSTS.bubbleWrap, 'Bubble Wrap');
-    if ('type' in spent) return set({ feedback: spent });
+    if ('type' in spent) {
+      playSfx('error');
+      return set({ feedback: spent });
+    }
+    playSfx('bubble');
     set({ ...spent, isBubbleWrapped: true, step: 'SEAL_TAPE', feedback: { type: 'info', message: 'Bubble wrap terpasang. Silakan lakban kardus.' } });
   },
 
   skipBubbleWrap: () => {
     const state = get();
     if (state.isDayEnded || state.step !== 'WRAP_BUBBLE') return;
+    playSfx('click');
     set({ isBubbleWrapped: false, step: 'SEAL_TAPE', feedback: { type: 'info', message: 'Bubble wrap dilewati. Silakan lakban kardus.' } });
   },
 
@@ -179,6 +195,7 @@ export const useGameStore = create<GameStore>()((set, get) => ({
     if (isDayEnded || step !== 'SEAL_TAPE' || !activeOrder || !selectedBox) return;
 
     if (isBoxTooSmall(selectedBox, activeOrder.totalVolume)) {
+      playSfx('error');
       return set({
         feedback: {
           type: 'error',
@@ -188,7 +205,11 @@ export const useGameStore = create<GameStore>()((set, get) => ({
     }
 
     const spent = spendMaterial(state, 'tapeAndLabel', MATERIAL_COSTS.tapeAndLabel, 'Lakban & Resi');
-    if ('type' in spent) return set({ feedback: spent });
+    if ('type' in spent) {
+      playSfx('error');
+      return set({ feedback: spent });
+    }
+    playSfx('tape');
     set({ ...spent, isTapeSealed: true, step: 'PRINT_LABEL', feedback: { type: 'info', message: 'Kardus dilakban. Cetak resi untuk mengirim paket.' } });
   },
 
@@ -247,6 +268,7 @@ export const useGameStore = create<GameStore>()((set, get) => ({
     };
 
     const pkg: DispatchedPackage = { id: `${activeOrder.id}-${dispatchedAt}`, orderId: activeOrder.id, boxSize: selectedBox, isBubbleWrapped, hasPenalty: penalties.length > 0, dispatchedAt };
+    playSfx(penalties.length > 0 ? 'warn' : 'cash');
 
     set({
       balance: state.balance + finalPayout,
@@ -302,11 +324,13 @@ export const useGameStore = create<GameStore>()((set, get) => ({
     if (dayEnded) {
       nextFeedback = { type: 'info', message: 'Jam operasional berakhir (17:00). Lihat Ringkasan Pendapatan Harian.' };
     } else if (missedCount > 0) {
+      playSfx('error');
       nextFeedback = {
         type: 'error',
         message: `${missedCount} order antrean melewati jam pick-up! Denda Rp ${missedFine.toLocaleString('id-ID')} & reputasi ${missedRep}.`,
       };
     } else if (activeJustExpired && state.activeOrder) {
+      playSfx('warn');
       nextFeedback = {
         type: 'warning',
         message: `Order ${state.activeOrder.id} melewati batas pick-up ${formatGameTime(state.activeOrder.pickupDeadlineMinutes)}!`,
