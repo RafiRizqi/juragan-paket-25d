@@ -1,9 +1,11 @@
-import { CalendarCheck2, PackageCheck, RotateCcw, Skull, Star, Store, Sunrise, Target, TriangleAlert } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { CalendarCheck2, PackageCheck, RotateCcw, Skull, Star, Store, Sunrise, Target, TriangleAlert, X } from 'lucide-react';
 import { useGameStore } from '../store/useGameStore';
 
 const fmt = (n: number) => `Rp ${n.toLocaleString('id-ID')}`;
 
 export function DailySummaryModal() {
+  const [confirmReset, setConfirmReset] = useState(false);
   const isDayEnded = useGameStore((s) => s.isDayEnded);
   const gameOverReason = useGameStore((s) => s.gameOverReason);
   const dayNumber = useGameStore((s) => s.dayNumber);
@@ -13,6 +15,16 @@ export function DailySummaryModal() {
   const startNextDay = useGameStore((s) => s.startNextDay);
   const setShopOpen = useGameStore((s) => s.setShopOpen);
   const resetGame = useGameStore((s) => s.resetGame);
+
+  useEffect(() => {
+    if (!isDayEnded) setConfirmReset(false);
+  }, [isDayEnded]);
+
+  useEffect(() => {
+    if (!confirmReset) return;
+    const id = window.setTimeout(() => setConfirmReset(false), 3500);
+    return () => window.clearTimeout(id);
+  }, [confirmReset]);
 
   if (gameOverReason) {
     return (
@@ -112,9 +124,27 @@ export function DailySummaryModal() {
             <Sunrise className="h-4 w-4" />
             <span>Mulai Hari ke-{dayNumber + 1}</span>
           </button>
-          <button type="button" onClick={resetGame} title="Reset dari Hari 1" className="rounded-xl border border-slate-300 px-3 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100">
-            <RotateCcw className="h-4 w-4" />
-          </button>
+          {confirmReset ? (
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirmReset(false);
+                  resetGame();
+                }}
+                className="rounded-xl bg-rose-600 px-3 py-2.5 text-xs font-bold text-white transition hover:bg-rose-500"
+              >
+                Reset?
+              </button>
+              <button type="button" onClick={() => setConfirmReset(false)} title="Batal Reset" className="rounded-xl border border-slate-300 p-2.5 text-slate-600 transition hover:bg-slate-100">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          ) : (
+            <button type="button" onClick={() => setConfirmReset(true)} title="Reset dari Hari 1" className="rounded-xl border border-slate-300 px-3 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100">
+              <RotateCcw className="h-4 w-4" />
+            </button>
+          )}
         </div>
       </div>
     </div>

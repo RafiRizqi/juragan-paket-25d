@@ -43,6 +43,13 @@ export function TopHud() {
   const clearFeedback = useGameStore((s) => s.clearFeedback);
   const resetGame = useGameStore((s) => s.resetGame);
   const [sfxMuted, setSfxMuted] = useState(getMuted);
+  const [confirmReset, setConfirmReset] = useState(false);
+
+  useEffect(() => {
+    if (!confirmReset) return;
+    const id = window.setTimeout(() => setConfirmReset(false), 3500);
+    return () => window.clearTimeout(id);
+  }, [confirmReset]);
 
   useEffect(() => {
     if (isTimePaused || isDayEnded || isShopOpen || isHelpOpen || gameOverReason) return;
@@ -140,9 +147,32 @@ export function TopHud() {
         <button type="button" onClick={() => setSfxMuted(setMuted(!sfxMuted))} title={sfxMuted ? 'Aktifkan Suara' : 'Bisukan Suara'} className="rounded-lg p-1 text-slate-300 transition hover:bg-white/10 hover:text-white">
           {sfxMuted ? <VolumeX className="h-4 w-4 text-rose-300" /> : <Volume2 className="h-4 w-4" />}
         </button>
-        <button type="button" onClick={resetGame} title="Reset Permainan" className="rounded-lg p-1 text-slate-300 transition hover:bg-white/10 hover:text-white">
-          <RotateCcw className="h-4 w-4" />
-        </button>
+        {confirmReset ? (
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => {
+                setConfirmReset(false);
+                resetGame();
+              }}
+              className="rounded-lg bg-rose-600 px-2 py-1 text-[11px] font-bold text-white transition hover:bg-rose-500"
+            >
+              Reset?
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirmReset(false)}
+              title="Batal Reset"
+              className="rounded-lg p-1 text-slate-300 transition hover:bg-white/10 hover:text-white"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        ) : (
+          <button type="button" onClick={() => setConfirmReset(true)} title="Reset Permainan" className="rounded-lg p-1 text-slate-300 transition hover:bg-white/10 hover:text-white">
+            <RotateCcw className="h-4 w-4" />
+          </button>
+        )}
       </div>
     </header>
   );
