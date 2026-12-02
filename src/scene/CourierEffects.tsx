@@ -19,7 +19,7 @@ function FlyingParcel() {
   const [flightBox, setFlightBox] = useState<{ key: number; size: BoxSize } | null>(null);
   const progressRef = useRef(0);
   const groupRef = useRef<THREE.Group>(null);
-  const prevAtRef = useRef<number | null>(null);
+  const prevAtRef = useRef<number | null>(lastDispatchResult?.dispatchedAt ?? null);
 
   useEffect(() => {
     const at = lastDispatchResult?.dispatchedAt ?? null;
@@ -71,7 +71,7 @@ function CourierTrolley() {
   const [active, setActive] = useState(false);
   const progressRef = useRef(0);
   const ref = useRef<THREE.Group>(null);
-  const prevAtRef = useRef<number | null>(null);
+  const prevAtRef = useRef<number | null>(lastPickupTimestamp);
 
   useEffect(() => {
     if (lastPickupTimestamp && lastPickupTimestamp !== prevAtRef.current) {

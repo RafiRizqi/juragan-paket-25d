@@ -24,9 +24,9 @@ export function FloatingPopups() {
 
   const [popups, setPopups] = useState<PopupItem[]>([]);
   const nextId = useRef(1);
-  const prevDispatchAt = useRef<number | null>(null);
-  const prevFine = useRef(0);
-  const prevTargetMet = useRef(false);
+  const prevDispatchAt = useRef<number | null>(lastDispatchResult?.dispatchedAt ?? null);
+  const prevFine = useRef(lateFineExpenses);
+  const prevTargetMet = useRef(targetMet);
 
   const pushPopups = (items: Omit<PopupItem, 'id'>[]) => {
     const created = items.map((item) => ({ ...item, id: nextId.current++ }));
