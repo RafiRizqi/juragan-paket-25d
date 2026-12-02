@@ -162,6 +162,7 @@ export interface GameState {
   upgrades: UpgradeId[];
   gameOverReason: GameOverReason;
   isShopOpen: boolean;
+  isHelpOpen: boolean;
   lastPickupTimestamp: number | null;
 }
 
@@ -179,6 +180,7 @@ export interface GameActions {
   buyWholesaleBundle: (key: MaterialKey) => void;
   buyUpgrade: (id: UpgradeId) => void;
   setShopOpen: (open: boolean) => void;
+  setHelpOpen: (open: boolean) => void;
   tickTime: (deltaMinutes?: number) => void;
   toggleTimePause: () => void;
   startNextDay: () => void;

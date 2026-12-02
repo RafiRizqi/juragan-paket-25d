@@ -1,20 +1,14 @@
-import { AlertTriangle, CheckCircle2, Circle, ClipboardList, Clock, MapPin, PackageCheck, User, Zap } from 'lucide-react';
+import { useState } from 'react';
+import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Circle, ClipboardList, Clock, MapPin, PackageCheck, User, Zap } from 'lucide-react';
 import { BOX_CATALOG } from '../data/catalog';
 import { formatGameTime } from '../data/time';
 import { useGameStore } from '../store/useGameStore';
 
-const PANEL_CLASS =
-  'pointer-events-auto fixed top-20 left-4 z-10 w-80 max-h-[calc(100vh-12rem)] overflow-y-auto rounded-2xl bg-white/95 p-4 text-slate-800 shadow-xl ring-1 ring-slate-200 backdrop-blur';
-
+const PANEL_CLASS = 'pointer-events-auto fixed top-20 left-4 z-10 w-80 max-h-[calc(100vh-12rem)] overflow-y-auto rounded-2xl bg-white/95 p-4 text-slate-800 shadow-xl ring-1 ring-slate-200 backdrop-blur';
 const fmt = (n: number) => `Rp ${n.toLocaleString('id-ID')}`;
 
 function SummaryRow({ label, value, valueClass = '' }: { label: string; value: string; valueClass?: string }) {
-  return (
-    <div className="flex justify-between">
-      <span className="text-slate-500">{label}</span>
-      <span className={valueClass}>{value}</span>
-    </div>
-  );
+  return <div className="flex justify-between"><span className="text-slate-500">{label}</span><span className={valueClass}>{value}</span></div>;
 }
 
 function DeadlineBadge({ deadline, now }: { deadline: number; now: number }) {
@@ -29,6 +23,7 @@ function DeadlineBadge({ deadline, now }: { deadline: number; now: number }) {
 }
 
 export function OrderTicket() {
+  const [collapsed, setCollapsed] = useState(false);
   const step = useGameStore((s) => s.step);
   const orderQueue = useGameStore((s) => s.orderQueue);
   const activeOrder = useGameStore((s) => s.activeOrder);
@@ -42,6 +37,23 @@ export function OrderTicket() {
   const insertItem = useGameStore((s) => s.insertItem);
   const returnToIdle = useGameStore((s) => s.returnToIdle);
 
+  if (collapsed) {
+    const label = step === 'IDLE' ? `Antrean (${orderQueue.length})` : step === 'DISPATCHED' && lastDispatchResult ? `Ringkasan ${lastDispatchResult.orderId}` : activeOrder ? `${activeOrder.id} • Vol ${activeOrder.totalVolume}` : 'Resi';
+    return (
+      <button type="button" onClick={() => setCollapsed(false)} className="pointer-events-auto fixed top-20 left-4 z-10 flex items-center gap-2 rounded-2xl bg-white/95 px-3.5 py-2 text-xs font-bold text-slate-800 shadow-lg ring-1 ring-slate-200 backdrop-blur hover:bg-amber-50">
+        <ClipboardList className="h-4 w-4 text-amber-600" />
+        <span>{label}</span>
+        <ChevronRight className="h-4 w-4 text-slate-400" />
+      </button>
+    );
+  }
+
+  const collapseBtn = (
+    <button type="button" onClick={() => setCollapsed(true)} title="Lipat Panel" className="rounded-lg p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700">
+      <ChevronLeft className="h-4 w-4" />
+    </button>
+  );
+
   if (step === 'IDLE') {
     return (
       <aside className={PANEL_CLASS}>
@@ -50,7 +62,10 @@ export function OrderTicket() {
             <ClipboardList className="h-4 w-4 text-amber-600" />
             <span className="text-sm">Antrean Pesanan</span>
           </div>
-          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">{orderQueue.length} order</span>
+          <div className="flex items-center gap-1">
+            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">{orderQueue.length} order</span>
+            {collapseBtn}
+          </div>
         </div>
         <div className="space-y-2.5">
           {orderQueue.map((order) => (
@@ -58,11 +73,7 @@ export function OrderTicket() {
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5">
                   <span className="text-xs font-bold text-slate-900">{order.id}</span>
-                  {order.isExpress && (
-                    <span className="inline-flex items-center gap-0.5 rounded bg-amber-400 px-1.5 py-0.5 text-[10px] font-extrabold text-slate-950">
-                      <Zap className="h-2.5 w-2.5" /> EKSPRES 1.5x
-                    </span>
-                  )}
+                  {order.isExpress && <span className="inline-flex items-center gap-0.5 rounded bg-amber-400 px-1.5 py-0.5 text-[10px] font-extrabold text-slate-950"><Zap className="h-2.5 w-2.5" /> EKSPRES 1.5x</span>}
                 </div>
                 <div className="flex items-center gap-1">
                   {order.hasFragile && <span className="rounded bg-rose-100 px-1.5 py-0.5 text-[10px] font-bold text-rose-700">FRAGILE</span>}
@@ -75,9 +86,7 @@ export function OrderTicket() {
               </div>
               <div className="mt-2 flex items-center justify-between">
                 <span className="text-xs font-semibold text-emerald-700">{order.items.length} item • {fmt(order.basePayout)}</span>
-                <button type="button" onClick={() => takeOrder(order.id)} className="rounded-lg bg-amber-500 px-2.5 py-1 text-xs font-bold text-slate-950 transition hover:bg-amber-400">
-                  Terima Order
-                </button>
+                <button type="button" onClick={() => takeOrder(order.id)} className="rounded-lg bg-amber-500 px-2.5 py-1 text-xs font-bold text-slate-950 transition hover:bg-amber-400">Terima Order</button>
               </div>
             </div>
           ))}
@@ -91,9 +100,9 @@ export function OrderTicket() {
     const r = lastDispatchResult;
     return (
       <aside className={PANEL_CLASS}>
-        <div className="mb-3 flex items-center gap-2 font-bold text-emerald-700">
-          <PackageCheck className="h-5 w-5" />
-          <span className="text-sm">Ringkasan {r.orderId}</span>
+        <div className="mb-3 flex items-center justify-between">
+          <div className="flex items-center gap-2 font-bold text-emerald-700"><PackageCheck className="h-5 w-5" /><span className="text-sm">Ringkasan {r.orderId}</span></div>
+          {collapseBtn}
         </div>
         <div className="space-y-1.5 rounded-xl bg-slate-50 p-3 text-xs">
           <SummaryRow label="Kardus Dipakai" value={`${r.boxSize} (Rekomendasi: ${r.recommendedBoxSize})`} valueClass="font-semibold" />
@@ -115,14 +124,8 @@ export function OrderTicket() {
           </div>
         )}
         <div className="mt-3 flex gap-2">
-          {nextOrder && (
-            <button type="button" onClick={() => takeOrder(nextOrder.id)} className="flex-1 rounded-xl bg-amber-500 px-3 py-2 text-xs font-bold text-slate-950 transition hover:bg-amber-400">
-              Terima Order
-            </button>
-          )}
-          <button type="button" onClick={returnToIdle} className="rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100">
-            Lihat Antrean
-          </button>
+          {nextOrder && <button type="button" onClick={() => takeOrder(nextOrder.id)} className="flex-1 rounded-xl bg-amber-500 px-3 py-2 text-xs font-bold text-slate-950 transition hover:bg-amber-400">Terima Order</button>}
+          <button type="button" onClick={returnToIdle} className="rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100">Lihat Antrean</button>
         </div>
       </aside>
     );
@@ -139,15 +142,13 @@ export function OrderTicket() {
             {activeOrder.isExpress && <span className="inline-flex items-center gap-0.5 rounded bg-amber-400 px-1.5 py-0.5 text-[10px] font-extrabold text-slate-950"><Zap className="h-2.5 w-2.5" /> EKSPRES</span>}
             <DeadlineBadge deadline={activeOrder.pickupDeadlineMinutes} now={currentTimeMinutes} />
           </div>
-          <div className="mt-0.5 flex items-center gap-1 text-sm font-bold text-slate-900">
-            <User className="h-3.5 w-3.5 text-slate-500" />
-            <span>{activeOrder.customerName}</span>
-          </div>
+          <div className="mt-0.5 flex items-center gap-1 text-sm font-bold text-slate-900"><User className="h-3.5 w-3.5 text-slate-500" /><span>{activeOrder.customerName}</span></div>
           <div className="flex items-center gap-1 text-xs text-slate-500"><MapPin className="h-3 w-3" /><span>{activeOrder.destination}</span></div>
         </div>
-        <div className="text-right">
+        <div className="flex flex-col items-end gap-1">
+          {collapseBtn}
           <div className="text-xs font-bold text-emerald-700">{fmt(activeOrder.basePayout)}</div>
-          <div className="mt-1 rounded bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700">Total Vol: {activeOrder.totalVolume}</div>
+          <div className="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700">Total Vol: {activeOrder.totalVolume}</div>
         </div>
       </div>
 
@@ -170,9 +171,7 @@ export function OrderTicket() {
                 type="button"
                 disabled={!canInsert}
                 onClick={() => insertItem(item.instanceId)}
-                className={`flex w-full items-center justify-between rounded-xl border px-2.5 py-2 text-left text-xs transition ${
-                  inserted ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : canInsert ? 'border-amber-300 bg-amber-50/70 hover:bg-amber-100' : 'border-slate-200 bg-slate-50 text-slate-600'
-                }`}
+                className={`flex w-full items-center justify-between rounded-xl border px-2.5 py-2 text-left text-xs transition ${inserted ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : canInsert ? 'border-amber-300 bg-amber-50/70 hover:bg-amber-100' : 'border-slate-200 bg-slate-50 text-slate-600'}`}
               >
                 <div className="flex items-center gap-2">
                   <span className="h-3 w-3 rounded-full ring-1 ring-black/15" style={{ backgroundColor: item.color }} />

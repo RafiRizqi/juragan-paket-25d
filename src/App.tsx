@@ -2,6 +2,7 @@ import { DioramaCanvas } from './scene/DioramaCanvas';
 import { ActionDock } from './ui/ActionDock';
 import { DailySummaryModal } from './ui/DailySummaryModal';
 import { FloatingPopups } from './ui/FloatingPopups';
+import { HelpModal } from './ui/HelpModal';
 import { OrderTicket } from './ui/OrderTicket';
 import { ShopModal } from './ui/ShopModal';
 import { TopHud } from './ui/TopHud';
@@ -19,6 +20,7 @@ export default function App() {
       <ActionDock />
       <DailySummaryModal />
       <ShopModal />
+      <HelpModal />
     </main>
   );
 }

@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { createJSONStorage, persist } from 'zustand/middleware';
 import {
   BOX_CATALOG,
   INITIAL_BALANCE,
@@ -30,6 +31,9 @@ import { consumeMaterial, detectGameOver, evaluateDispatch } from './packingHelp
 
 export type { GameActions, GameState, GameStore } from '../types/game.types';
 
+const GUIDE_STORAGE_KEY = 'jp25d_seen_guide';
+const hasSeenGuide = typeof window !== 'undefined' && window.localStorage.getItem(GUIDE_STORAGE_KEY) === '1';
+
 const clampReputation = (value: number): number => Math.max(0, Math.min(100, value));
 
 function createDailyStats(day: number, startBalance: number, startReputation: number): DailyStats {
@@ -53,7 +57,7 @@ function createDailyStats(day: number, startBalance: number, startReputation: nu
   };
 }
 
-function createInitialState(): GameState {
+function createInitialState(showGuide = false): GameState {
   return {
     balance: INITIAL_BALANCE,
     reputation: INITIAL_REPUTATION,
@@ -79,12 +83,15 @@ function createInitialState(): GameState {
     upgrades: [],
     gameOverReason: null,
     isShopOpen: false,
+    isHelpOpen: showGuide,
     lastPickupTimestamp: null,
   };
 }
 
-export const useGameStore = create<GameStore>()((set, get) => ({
-  ...createInitialState(),
+export const useGameStore = create<GameStore>()(
+  persist(
+    (set, get) => ({
+      ...createInitialState(!hasSeenGuide),
 
   takeOrder: (orderId) => {
     const { step, orderQueue, orderSequence, currentTimeMinutes, dayNumber, isDayEnded, gameOverReason } = get();
@@ -337,9 +344,20 @@ export const useGameStore = create<GameStore>()((set, get) => ({
     set({ isShopOpen: open });
   },
 
+  setHelpOpen: (open) => {
+    if (!open) {
+      try {
+        window.localStorage.setItem(GUIDE_STORAGE_KEY, '1');
+      } catch {
+        // Ignore storage errors in restricted environments.
+      }
+    }
+    set({ isHelpOpen: open });
+  },
+
   tickTime: (deltaMinutes = TIME_MINUTES_PER_REAL_SECOND) => {
     const state = get();
-    if (state.isTimePaused || state.isDayEnded || state.isShopOpen || state.gameOverReason) return;
+    if (state.isTimePaused || state.isDayEnded || state.isShopOpen || state.isHelpOpen || state.gameOverReason) return;
 
     const prev = state.currentTimeMinutes;
     const next = Math.min(DAY_END_MINUTES, prev + deltaMinutes);
@@ -464,5 +482,35 @@ export const useGameStore = create<GameStore>()((set, get) => ({
     set({ materialStock: { ...get().materialStock, [key]: get().materialStock[key] + quantity } });
   },
   clearFeedback: () => set({ feedback: null }),
-  resetGame: () => set(createInitialState()),
-}));
+  resetGame: () => set(createInitialState(false)),
+    }),
+    {
+      name: 'juragan-paket-25d-save',
+      version: 1,
+      storage: createJSONStorage(() => localStorage),
+      partialize: (s) => ({
+        balance: s.balance,
+        reputation: s.reputation,
+        materialStock: s.materialStock,
+        step: s.step,
+        orderSequence: s.orderSequence,
+        orderQueue: s.orderQueue,
+        activeOrder: s.activeOrder,
+        selectedBox: s.selectedBox,
+        insertedItemIds: s.insertedItemIds,
+        isBubbleWrapped: s.isBubbleWrapped,
+        isTapeSealed: s.isTapeSealed,
+        currentOrderMaterialCost: s.currentOrderMaterialCost,
+        dispatchedPackages: s.dispatchedPackages,
+        lastDispatchResult: s.lastDispatchResult,
+        dayNumber: s.dayNumber,
+        currentTimeMinutes: s.currentTimeMinutes,
+        isDayEnded: s.isDayEnded,
+        dailyStats: s.dailyStats,
+        perfectStreak: s.perfectStreak,
+        upgrades: s.upgrades,
+        gameOverReason: s.gameOverReason,
+      }),
+    }
+  )
+);

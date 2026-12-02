@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Clock, Flame, Package, PackageCheck, Pause, Play, RotateCcw, Star, Store, Truck, Volume2, VolumeX, Wallet, X } from 'lucide-react';
+import { CircleHelp, Clock, Flame, Package, PackageCheck, Pause, Play, RotateCcw, Star, Store, Truck, Volume2, VolumeX, Wallet, X } from 'lucide-react';
 import { TIME_MINUTES_PER_REAL_SECOND, formatGameTime, getNextPickupMinutes } from '../data/time';
 import { useGameStore } from '../store/useGameStore';
 import type { GameFeedback, PackingStep } from '../types/game.types';
@@ -34,19 +34,21 @@ export function TopHud() {
   const isTimePaused = useGameStore((s) => s.isTimePaused);
   const isDayEnded = useGameStore((s) => s.isDayEnded);
   const isShopOpen = useGameStore((s) => s.isShopOpen);
+  const isHelpOpen = useGameStore((s) => s.isHelpOpen);
   const gameOverReason = useGameStore((s) => s.gameOverReason);
   const tickTime = useGameStore((s) => s.tickTime);
   const toggleTimePause = useGameStore((s) => s.toggleTimePause);
   const setShopOpen = useGameStore((s) => s.setShopOpen);
+  const setHelpOpen = useGameStore((s) => s.setHelpOpen);
   const clearFeedback = useGameStore((s) => s.clearFeedback);
   const resetGame = useGameStore((s) => s.resetGame);
   const [sfxMuted, setSfxMuted] = useState(getMuted);
 
   useEffect(() => {
-    if (isTimePaused || isDayEnded || isShopOpen || gameOverReason) return;
+    if (isTimePaused || isDayEnded || isShopOpen || isHelpOpen || gameOverReason) return;
     const id = window.setInterval(() => tickTime(TIME_MINUTES_PER_REAL_SECOND), 1000);
     return () => window.clearInterval(id);
-  }, [isTimePaused, isDayEnded, isShopOpen, gameOverReason, tickTime]);
+  }, [isTimePaused, isDayEnded, isShopOpen, isHelpOpen, gameOverReason, tickTime]);
 
   useEffect(() => {
     if (!feedback) return;
@@ -123,6 +125,17 @@ export function TopHud() {
         >
           <Store className="h-3.5 w-3.5" />
           <span>Toko</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setShopOpen(false);
+            setHelpOpen(true);
+          }}
+          title="Panduan & Shortcut (H)"
+          className="rounded-lg p-1 text-slate-300 transition hover:bg-white/10 hover:text-white"
+        >
+          <CircleHelp className="h-4 w-4" />
         </button>
         <button type="button" onClick={() => setSfxMuted(setMuted(!sfxMuted))} title={sfxMuted ? 'Aktifkan Suara' : 'Bisukan Suara'} className="rounded-lg p-1 text-slate-300 transition hover:bg-white/10 hover:text-white">
           {sfxMuted ? <VolumeX className="h-4 w-4 text-rose-300" /> : <Volume2 className="h-4 w-4" />}

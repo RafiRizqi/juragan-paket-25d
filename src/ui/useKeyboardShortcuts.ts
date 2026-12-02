@@ -13,12 +13,23 @@ export function useKeyboardShortcuts(): void {
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
 
       const s = useGameStore.getState();
-      if (e.key === 'Escape' && s.isShopOpen) {
-        e.preventDefault();
-        s.setShopOpen(false);
+      if (e.key === 'Escape') {
+        if (s.isHelpOpen) {
+          e.preventDefault();
+          s.setHelpOpen(false);
+        } else if (s.isShopOpen) {
+          e.preventDefault();
+          s.setShopOpen(false);
+        }
         return;
       }
-      if (s.isDayEnded || s.isShopOpen || s.gameOverReason) return;
+      if ((e.key.toLowerCase() === 'h' || e.key === '?') && !s.gameOverReason) {
+        e.preventDefault();
+        s.setShopOpen(false);
+        s.setHelpOpen(!s.isHelpOpen);
+        return;
+      }
+      if (s.isDayEnded || s.isShopOpen || s.isHelpOpen || s.gameOverReason) return;
 
       const key = e.key.toLowerCase();
       if (key === 'p') {
