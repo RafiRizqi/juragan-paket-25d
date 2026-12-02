@@ -1,4 +1,5 @@
 import { memo } from 'react';
+import { useGameStore } from '../store/useGameStore';
 
 const SCHEDULE_ROWS = [
   { y: 0.2, color: '#facc15', w: 1.12 },
@@ -8,6 +9,7 @@ const SCHEDULE_ROWS = [
 ];
 
 export const WallDetails = memo(function WallDetails() {
+  const hasWideRack = useGameStore((s) => s.upgrades.includes('wide_order_rack'));
   return (
     <group>
       {/* Jendela industri di dinding kiri (-X) */}
@@ -74,6 +76,23 @@ export const WallDetails = memo(function WallDetails() {
           <meshStandardMaterial color="#475569" />
         </mesh>
       </group>
+
+      {hasWideRack && (
+        <group position={[5.25, 1.05, -4.85]}>
+          <mesh castShadow receiveShadow>
+            <boxGeometry args={[0.75, 1.45, 0.08]} />
+            <meshStandardMaterial color="#065f46" />
+          </mesh>
+          <mesh position={[0, 0.45, 0.05]}>
+            <boxGeometry args={[0.56, 0.24, 0.02]} />
+            <meshStandardMaterial color="#f59e0b" />
+          </mesh>
+          <mesh position={[0, -0.1, 0.05]}>
+            <boxGeometry args={[0.56, 0.65, 0.02]} />
+            <meshStandardMaterial color="#ecfdf5" />
+          </mesh>
+        </group>
+      )}
 
       {/* Poster SOP gudang / label fragile di dinding kiri (-X) */}
       <group position={[-4.85, 1.15, -2.75]}>

@@ -1,4 +1,5 @@
 import { memo } from 'react';
+import { useGameStore } from '../store/useGameStore';
 import type { Vec3 } from '../types/game.types';
 
 interface StockItemSpec {
@@ -87,6 +88,7 @@ export const StorageRack = memo(function StorageRack({ position, variant = 0 }: 
 const CARDBOARD_COLORS = ['#c68b59', '#d4a373', '#b67c4a'];
 
 export const CornerSupplies = memo(function CornerSupplies({ position }: { position: Vec3 }) {
+  const isVipMember = useGameStore((s) => s.upgrades.includes('wholesale_member'));
   return (
     <group position={position}>
       {/* Palet kayu alas tumpukan kardus lipat */}
@@ -135,6 +137,18 @@ export const CornerSupplies = memo(function CornerSupplies({ position }: { posit
           </mesh>
         </group>
       ))}
+      {isVipMember && (
+        <group position={[0.1, 0.8, 0]}>
+          <mesh castShadow receiveShadow>
+            <boxGeometry args={[0.68, 0.42, 0.56]} />
+            <meshStandardMaterial color="#f59e0b" />
+          </mesh>
+          <mesh position={[0, 0.22, 0]}>
+            <boxGeometry args={[0.7, 0.04, 0.22]} />
+            <meshStandardMaterial color="#fef08a" />
+          </mesh>
+        </group>
+      )}
     </group>
   );
 });

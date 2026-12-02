@@ -8,12 +8,11 @@ export type PackingStep =
   | 'DISPATCHED';
 
 export type BoxSize = 'S' | 'M' | 'L';
-
 export type ItemSize = 1 | 2 | 3;
-
 export type PrimitiveShape = 'box' | 'cylinder';
-
 export type Vec3 = [number, number, number];
+export type UpgradeId = 'thermal_printer_pro' | 'wide_order_rack' | 'wholesale_member';
+export type GameOverReason = 'REPUTATION_ZERO' | 'BANKRUPT' | null;
 
 export interface BoxSpec {
   size: BoxSize;
@@ -56,6 +55,7 @@ export interface Order {
   hasFragile: boolean;
   basePayout: number;
   pickupDeadlineMinutes: number;
+  isExpress: boolean;
 }
 
 export interface MaterialStock {
@@ -67,6 +67,20 @@ export interface MaterialStock {
 }
 
 export type MaterialKey = keyof MaterialStock;
+
+export interface WholesaleBundle {
+  key: MaterialKey;
+  label: string;
+  quantity: number;
+  retailUnitCost: number;
+}
+
+export interface UpgradeSpec {
+  id: UpgradeId;
+  name: string;
+  cost: number;
+  description: string;
+}
 
 export interface DispatchPenalty {
   code: 'OVERSIZED_BOX' | 'MISSING_BUBBLE_WRAP' | 'LATE_DELIVERY';
@@ -86,6 +100,9 @@ export interface DispatchResult {
   reputationDelta: number;
   penalties: DispatchPenalty[];
   dispatchedAt: number;
+  isExpress: boolean;
+  streakBonus: number;
+  upgradeBonus: number;
 }
 
 export interface DispatchedPackage {
@@ -113,6 +130,11 @@ export interface DailyStats {
   materialExpenses: number;
   lateFineExpenses: number;
   penaltyDeductions: number;
+  targetOrders: number;
+  targetBonus: number;
+  targetMet: boolean;
+  shopExpenses: number;
+  streakBonuses: number;
 }
 
 export interface GameState {
@@ -136,6 +158,10 @@ export interface GameState {
   isTimePaused: boolean;
   isDayEnded: boolean;
   dailyStats: DailyStats;
+  perfectStreak: number;
+  upgrades: UpgradeId[];
+  gameOverReason: GameOverReason;
+  isShopOpen: boolean;
 }
 
 export interface GameActions {
@@ -149,6 +175,9 @@ export interface GameActions {
   printLabelAndDispatch: () => void;
   returnToIdle: () => void;
   restockMaterial: (key: MaterialKey, quantity: number) => void;
+  buyWholesaleBundle: (key: MaterialKey) => void;
+  buyUpgrade: (id: UpgradeId) => void;
+  setShopOpen: (open: boolean) => void;
   tickTime: (deltaMinutes?: number) => void;
   toggleTimePause: () => void;
   startNextDay: () => void;

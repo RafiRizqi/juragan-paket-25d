@@ -13,7 +13,12 @@ export function useKeyboardShortcuts(): void {
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
 
       const s = useGameStore.getState();
-      if (s.isDayEnded) return;
+      if (e.key === 'Escape' && s.isShopOpen) {
+        e.preventDefault();
+        s.setShopOpen(false);
+        return;
+      }
+      if (s.isDayEnded || s.isShopOpen || s.gameOverReason) return;
 
       const key = e.key.toLowerCase();
       if (key === 'p') {

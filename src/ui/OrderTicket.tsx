@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCircle2, Circle, ClipboardList, Clock, MapPin, PackageCheck, User } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Circle, ClipboardList, Clock, MapPin, PackageCheck, User, Zap } from 'lucide-react';
 import { BOX_CATALOG } from '../data/catalog';
 import { formatGameTime } from '../data/time';
 import { useGameStore } from '../store/useGameStore';
@@ -21,11 +21,7 @@ function DeadlineBadge({ deadline, now }: { deadline: number; now: number }) {
   const late = now > deadline;
   const soon = !late && deadline - now <= 25;
   return (
-    <span
-      className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-bold ${
-        late ? 'bg-rose-100 text-rose-700' : soon ? 'bg-amber-100 text-amber-800' : 'bg-sky-100 text-sky-700'
-      }`}
-    >
+    <span className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-bold ${late ? 'bg-rose-100 text-rose-700' : soon ? 'bg-amber-100 text-amber-800' : 'bg-sky-100 text-sky-700'}`}>
       <Clock className="h-2.5 w-2.5" />
       {late ? `Terlambat (${formatGameTime(deadline)})` : `Batas ${formatGameTime(deadline)}`}
     </span>
@@ -58,9 +54,16 @@ export function OrderTicket() {
         </div>
         <div className="space-y-2.5">
           {orderQueue.map((order) => (
-            <div key={order.id} className="rounded-xl border border-slate-200 bg-slate-50/80 p-3">
+            <div key={order.id} className={`rounded-xl border p-3 ${order.isExpress ? 'border-amber-300 bg-amber-50/70' : 'border-slate-200 bg-slate-50/80'}`}>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold text-slate-900">{order.id}</span>
+                <div className="flex items-center gap-1.5">
+                  <span className="text-xs font-bold text-slate-900">{order.id}</span>
+                  {order.isExpress && (
+                    <span className="inline-flex items-center gap-0.5 rounded bg-amber-400 px-1.5 py-0.5 text-[10px] font-extrabold text-slate-950">
+                      <Zap className="h-2.5 w-2.5" /> EKSPRES 1.5x
+                    </span>
+                  )}
+                </div>
                 <div className="flex items-center gap-1">
                   {order.hasFragile && <span className="rounded bg-rose-100 px-1.5 py-0.5 text-[10px] font-bold text-rose-700">FRAGILE</span>}
                   <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-semibold text-slate-700">Vol {order.totalVolume}</span>
@@ -95,17 +98,15 @@ export function OrderTicket() {
         <div className="space-y-1.5 rounded-xl bg-slate-50 p-3 text-xs">
           <SummaryRow label="Kardus Dipakai" value={`${r.boxSize} (Rekomendasi: ${r.recommendedBoxSize})`} valueClass="font-semibold" />
           <SummaryRow label="Bayaran Dasar" value={fmt(r.basePayout)} />
+          {r.streakBonus > 0 && <SummaryRow label="Bonus Streak" value={`+${fmt(r.streakBonus)}`} valueClass="font-bold text-orange-600" />}
+          {r.upgradeBonus > 0 && <SummaryRow label="Bonus Printer Pro" value={`+${fmt(r.upgradeBonus)}`} valueClass="font-bold text-sky-600" />}
           <SummaryRow label="Bayaran Akhir" value={fmt(r.finalPayout)} valueClass="font-bold text-emerald-700" />
-          <SummaryRow label="Biaya Material" value={`-${fmt(r.totalMaterialCost)}`} valueClass="text-rose-600" />
+          <SummaryRow label="Est. Biaya Material" value={`-${fmt(r.totalMaterialCost)}`} valueClass="text-rose-600" />
           <div className="flex justify-between border-t border-slate-200 pt-1.5 font-bold">
             <span>Profit Bersih</span>
             <span className={r.netProfit >= 0 ? 'text-emerald-700' : 'text-rose-600'}>{fmt(r.netProfit)}</span>
           </div>
-          <SummaryRow
-            label="Reputasi"
-            value={r.reputationDelta >= 0 ? `+${r.reputationDelta}` : String(r.reputationDelta)}
-            valueClass={`font-bold ${r.reputationDelta >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}
-          />
+          <SummaryRow label="Reputasi" value={r.reputationDelta >= 0 ? `+${r.reputationDelta}` : String(r.reputationDelta)} valueClass={`font-bold ${r.reputationDelta >= 0 ? 'text-emerald-700' : 'text-rose-600'}`} />
         </div>
         {r.penalties.length > 0 && (
           <div className="mt-3 space-y-1 rounded-xl bg-rose-50 p-2.5 text-xs text-rose-700 ring-1 ring-rose-200">
@@ -133,18 +134,16 @@ export function OrderTicket() {
     <aside className={PANEL_CLASS}>
       <div className="flex items-start justify-between gap-2">
         <div>
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-xs font-bold text-amber-600">{activeOrder.id}</span>
+            {activeOrder.isExpress && <span className="inline-flex items-center gap-0.5 rounded bg-amber-400 px-1.5 py-0.5 text-[10px] font-extrabold text-slate-950"><Zap className="h-2.5 w-2.5" /> EKSPRES</span>}
             <DeadlineBadge deadline={activeOrder.pickupDeadlineMinutes} now={currentTimeMinutes} />
           </div>
           <div className="mt-0.5 flex items-center gap-1 text-sm font-bold text-slate-900">
             <User className="h-3.5 w-3.5 text-slate-500" />
             <span>{activeOrder.customerName}</span>
           </div>
-          <div className="flex items-center gap-1 text-xs text-slate-500">
-            <MapPin className="h-3 w-3" />
-            <span>{activeOrder.destination}</span>
-          </div>
+          <div className="flex items-center gap-1 text-xs text-slate-500"><MapPin className="h-3 w-3" /><span>{activeOrder.destination}</span></div>
         </div>
         <div className="text-right">
           <div className="text-xs font-bold text-emerald-700">{fmt(activeOrder.basePayout)}</div>

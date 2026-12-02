@@ -2,7 +2,9 @@ import { useGameStore } from '../store/useGameStore';
 
 export function DeskTools() {
   const step = useGameStore((s) => s.step);
+  const upgrades = useGameStore((s) => s.upgrades);
   const readyToPrint = step === 'PRINT_LABEL';
+  const hasProPrinter = upgrades.includes('thermal_printer_pro');
 
   return (
     <group>
@@ -41,6 +43,18 @@ export function DeskTools() {
             emissiveIntensity={readyToPrint ? 0.9 : 0.35}
           />
         </mesh>
+        {hasProPrinter && (
+          <>
+            <mesh position={[0, 0.254, -0.02]} castShadow>
+              <boxGeometry args={[0.44, 0.018, 0.44]} />
+              <meshStandardMaterial color="#f59e0b" />
+            </mesh>
+            <mesh position={[0.08, 0.268, 0.12]}>
+              <cylinderGeometry args={[0.018, 0.018, 0.016, 12]} />
+              <meshStandardMaterial color="#06b6d4" emissive="#06b6d4" emissiveIntensity={0.8} />
+            </mesh>
+          </>
+        )}
       </group>
 
       {/* Dispenser lakban kuning di sudut kanan depan meja (alas di Y = 0) */}

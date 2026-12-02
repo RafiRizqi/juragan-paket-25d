@@ -1,5 +1,6 @@
 import { Box, Layers, Lock, PackagePlus, Printer, ShieldAlert, SkipForward } from 'lucide-react';
 import { BOX_CATALOG, boxSizeToMaterialKey, isBoxTooSmall } from '../data/catalog';
+import { getRetailUnitCost } from '../data/shop';
 import { useGameStore } from '../store/useGameStore';
 import type { BoxSize, PackingStep } from '../types/game.types';
 
@@ -23,6 +24,7 @@ export function ActionDock() {
   const selectedBox = useGameStore((s) => s.selectedBox);
   const insertedItemIds = useGameStore((s) => s.insertedItemIds);
   const materialStock = useGameStore((s) => s.materialStock);
+  const upgrades = useGameStore((s) => s.upgrades);
   const takeOrder = useGameStore((s) => s.takeOrder);
   const selectBox = useGameStore((s) => s.selectBox);
   const changeBox = useGameStore((s) => s.changeBox);
@@ -35,23 +37,29 @@ export function ActionDock() {
   const nextOrder = orderQueue[0];
   const tooSmall = Boolean(selectedBox && activeOrder && isBoxTooSmall(selectedBox, activeOrder.totalVolume));
   const stepIdx = PACKING_STEPS.findIndex((s) => s.key === step);
+  const bubbleStock = materialStock.bubbleWrap;
+  const tapeStock = materialStock.tapeAndLabel;
+  const tapeRetail = getRetailUnitCost('tapeAndLabel', upgrades);
 
   const renderChangeBoxBar = (highlight: boolean) => (
     <div className={`flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs ${highlight ? 'bg-rose-500/25 ring-1 ring-rose-400' : 'bg-white/10'}`}>
       <span className="font-semibold text-slate-300">Ganti Kardus:</span>
-      {BOX_SIZES.map((size) => (
-        <button
-          key={size}
-          type="button"
-          disabled={size === selectedBox}
-          onClick={() => changeBox(size)}
-          className={`rounded-lg px-2 py-1 font-bold transition ${
-            size === selectedBox ? 'cursor-not-allowed bg-white/10 text-slate-500' : 'bg-white/15 text-white hover:bg-amber-500 hover:text-slate-950'
-          }`}
-        >
-          {size} (Rp {BOX_CATALOG[size].cost.toLocaleString('id-ID')})
-        </button>
-      ))}
+      {BOX_SIZES.map((size) => {
+        const stock = materialStock[boxSizeToMaterialKey(size)];
+        return (
+          <button
+            key={size}
+            type="button"
+            disabled={size === selectedBox}
+            onClick={() => changeBox(size)}
+            className={`rounded-lg px-2 py-1 font-bold transition ${
+              size === selectedBox ? 'cursor-not-allowed bg-white/10 text-slate-500' : 'bg-white/15 text-white hover:bg-amber-500 hover:text-slate-950'
+            }`}
+          >
+            {size} ({stock > 0 ? `Stok ${stock}` : `Rp ${BOX_CATALOG[size].cost.toLocaleString('id-ID')}`})
+          </button>
+        );
+      })}
     </div>
   );
 
@@ -60,12 +68,7 @@ export function ActionDock() {
       {stepIdx >= 0 && (
         <div className="mb-2.5 flex items-center justify-center gap-1.5 border-b border-white/10 pb-2">
           {PACKING_STEPS.map((item, idx) => (
-            <span
-              key={item.key}
-              className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                idx === stepIdx ? 'bg-amber-400 text-slate-950' : idx < stepIdx ? 'bg-emerald-500/25 text-emerald-300' : 'bg-white/5 text-slate-400'
-              }`}
-            >
+            <span key={item.key} className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${idx === stepIdx ? 'bg-amber-400 text-slate-950' : idx < stepIdx ? 'bg-emerald-500/25 text-emerald-300' : 'bg-white/5 text-slate-400'}`}>
               {item.label}
             </span>
           ))}
@@ -102,7 +105,9 @@ export function ActionDock() {
                     <span>{box.label} • Kap. {box.capacity}</span>
                     <Kbd label={String(idx + 1)} />
                   </div>
-                  <div className="text-[11px] opacity-80">Rp {box.cost.toLocaleString('id-ID')} • Stok {stock}</div>
+                  <div className={`text-[11px] ${stock > 0 ? 'text-emerald-300' : 'text-amber-300'}`}>
+                    {stock > 0 ? `Stok ${stock} (Gratis)` : `Eceran Rp ${box.cost.toLocaleString('id-ID')}`}
+                  </div>
                 </div>
               </button>
             );
@@ -122,15 +127,9 @@ export function ActionDock() {
 
       {step === 'WRAP_BUBBLE' && activeOrder && (
         <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={applyBubbleWrap}
-            className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition ${
-              activeOrder.hasFragile ? 'bg-sky-400 text-slate-950 hover:bg-sky-300' : 'bg-sky-600 text-white hover:bg-sky-500'
-            }`}
-          >
+          <button type="button" onClick={applyBubbleWrap} className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition ${activeOrder.hasFragile ? 'bg-sky-400 text-slate-950 hover:bg-sky-300' : 'bg-sky-600 text-white hover:bg-sky-500'}`}>
             <Layers className="h-4 w-4" />
-            <span>Pasang Bubble Wrap (Rp 1.000)</span>
+            <span>Pasang Bubble ({bubbleStock > 0 ? `Stok ${bubbleStock}` : 'Eceran Rp 1.000'})</span>
             <Kbd label="B" />
           </button>
           <button type="button" onClick={skipBubbleWrap} className="flex items-center gap-1.5 rounded-xl bg-white/10 px-3 py-2 text-xs font-semibold text-slate-200 transition hover:bg-white/20">
@@ -138,9 +137,7 @@ export function ActionDock() {
             <span>Lewati</span>
             <Kbd label="X" />
             {activeOrder.hasFragile && (
-              <span className="inline-flex items-center gap-0.5 rounded bg-rose-500/80 px-1.5 py-0.5 text-[10px] font-bold text-white">
-                <ShieldAlert className="h-3 w-3" /> Fragile!
-              </span>
+              <span className="inline-flex items-center gap-0.5 rounded bg-rose-500/80 px-1.5 py-0.5 text-[10px] font-bold text-white"><ShieldAlert className="h-3 w-3" /> Fragile!</span>
             )}
           </button>
           {renderChangeBoxBar(false)}
@@ -151,7 +148,7 @@ export function ActionDock() {
         <div className="flex flex-wrap items-center gap-2.5">
           <button type="button" onClick={sealTape} className="flex items-center gap-2 rounded-xl bg-amber-500 px-4 py-2 text-xs font-bold text-slate-950 transition hover:bg-amber-400">
             <Lock className="h-4 w-4" />
-            <span>Lakban Kardus (Rp 500)</span>
+            <span>Lakban ({tapeStock > 0 ? `Stok ${tapeStock}` : `Eceran Rp ${tapeRetail.toLocaleString('id-ID')}`})</span>
             <Kbd label="Space" />
           </button>
           {renderChangeBoxBar(tooSmall)}

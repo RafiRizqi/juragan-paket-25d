@@ -6,7 +6,7 @@ import type {
   Order,
   OrderItem,
 } from '../types/game.types';
-import { DAY_START_MINUTES, assignOrderDeadline } from './time';
+import { DAY_START_MINUTES, assignOrderDeadline, getNextPickupMinutes } from './time';
 
 export const INITIAL_BALANCE = 100_000;
 export const INITIAL_REPUTATION = 100;
@@ -30,11 +30,11 @@ export const PENALTIES = {
 } as const;
 
 export const INITIAL_MATERIAL_STOCK: MaterialStock = {
-  boxS: 20,
-  boxM: 20,
-  boxL: 20,
-  bubbleWrap: 20,
-  tapeAndLabel: 30,
+  boxS: 5,
+  boxM: 5,
+  boxL: 4,
+  bubbleWrap: 6,
+  tapeAndLabel: 8,
 };
 
 export const BOX_CATALOG: Record<BoxSize, BoxSpec> = {
@@ -178,7 +178,7 @@ function pickRandom<T>(list: readonly T[]): T {
 }
 
 /** Generates a random order containing 1 to 3 items from ITEM_CATALOG. */
-export function generateOrder(sequenceNumber: number, currentMinutes = DAY_START_MINUTES): Order {
+export function generateOrder(sequenceNumber: number, currentMinutes = DAY_START_MINUTES, dayNumber = 1): Order {
   const itemCount = Math.floor(Math.random() * 3) + 1;
   const orderId = `RESI-${String(sequenceNumber).padStart(4, '0')}`;
 
@@ -200,6 +200,8 @@ export function generateOrder(sequenceNumber: number, currentMinutes = DAY_START
   const totalVolume = items.reduce((sum, item) => sum + item.size, 0);
   const hasFragile = items.some((item) => item.fragile);
   const itemsValue = items.reduce((sum, item) => sum + item.baseValue, 0);
+  const rawPayout = itemsValue + ORDER_HANDLING_BONUS;
+  const isExpress = Math.random() < (dayNumber >= 2 ? 0.35 : 0.25);
 
   return {
     id: orderId,
@@ -208,11 +210,17 @@ export function generateOrder(sequenceNumber: number, currentMinutes = DAY_START
     items,
     totalVolume,
     hasFragile,
-    basePayout: itemsValue + ORDER_HANDLING_BONUS,
-    pickupDeadlineMinutes: assignOrderDeadline(currentMinutes),
+    isExpress,
+    basePayout: isExpress ? Math.round((rawPayout * 1.5) / 500) * 500 : rawPayout,
+    pickupDeadlineMinutes: isExpress ? getNextPickupMinutes(currentMinutes) : assignOrderDeadline(currentMinutes),
   };
 }
 
-export function generateInitialQueue(count = 3, startSeq = 1, currentMinutes = DAY_START_MINUTES): Order[] {
-  return Array.from({ length: count }, (_, idx) => generateOrder(startSeq + idx, currentMinutes));
+export function generateInitialQueue(
+  count = 3,
+  startSeq = 1,
+  currentMinutes = DAY_START_MINUTES,
+  dayNumber = 1
+): Order[] {
+  return Array.from({ length: count }, (_, idx) => generateOrder(startSeq + idx, currentMinutes, dayNumber));
 }
