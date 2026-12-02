@@ -1,4 +1,5 @@
 import { memo } from 'react';
+import { getDaylightPalette } from '../data/time';
 import { useGameStore } from '../store/useGameStore';
 
 const SCHEDULE_ROWS = [
@@ -10,6 +11,9 @@ const SCHEDULE_ROWS = [
 
 export const WallDetails = memo(function WallDetails() {
   const hasWideRack = useGameStore((s) => s.upgrades.includes('wide_order_rack'));
+  const currentTimeMinutes = useGameStore((s) => s.currentTimeMinutes);
+  const daylight = getDaylightPalette(currentTimeMinutes);
+
   return (
     <group>
       {/* Jendela industri di dinding kiri (-X) */}
@@ -20,9 +24,8 @@ export const WallDetails = memo(function WallDetails() {
         </mesh>
         <mesh position={[0.04, 0, 0]}>
           <boxGeometry args={[0.04, 1.68, 2.08]} />
-          <meshStandardMaterial color="#fef08a" emissive="#fde047" emissiveIntensity={0.45} />
+          <meshStandardMaterial color={daylight.windowColor} emissive={daylight.windowEmissive} emissiveIntensity={0.48} />
         </mesh>
-        {/* Kisi-kisi jendela */}
         <mesh position={[0.07, 0, 0]} castShadow>
           <boxGeometry args={[0.04, 1.72, 0.07]} />
           <meshStandardMaterial color="#334155" />
@@ -31,17 +34,16 @@ export const WallDetails = memo(function WallDetails() {
           <boxGeometry args={[0.04, 0.07, 2.12]} />
           <meshStandardMaterial color="#334155" />
         </mesh>
-        {/* Kusen bawah jendela */}
         <mesh position={[0.1, -0.97, 0]} castShadow receiveShadow>
           <boxGeometry args={[0.24, 0.08, 2.42]} />
           <meshStandardMaterial color="#475569" />
         </mesh>
       </group>
 
-      {/* Pantulan cahaya matahari miring hangat di lantai */}
-      <mesh position={[-2.2, -1.792, 0.15]}>
+      {/* Pantulan cahaya matahari miring dinamis di lantai */}
+      <mesh position={[daylight.patchOffsetX, -1.792, 0.15]}>
         <boxGeometry args={[3.2, 0.01, 2.2]} />
-        <meshStandardMaterial color="#fef08a" transparent opacity={0.18} />
+        <meshStandardMaterial color={daylight.windowColor} transparent opacity={daylight.patchOpacity} />
       </mesh>
 
       {/* Papan jadwal kiriman di dinding belakang kanan (-Z) */}
@@ -70,7 +72,6 @@ export const WallDetails = memo(function WallDetails() {
             </mesh>
           </group>
         ))}
-        {/* Tempat spidol papan tulis */}
         <mesh position={[0, -0.74, 0.08]} castShadow>
           <boxGeometry args={[1.2, 0.05, 0.1]} />
           <meshStandardMaterial color="#475569" />

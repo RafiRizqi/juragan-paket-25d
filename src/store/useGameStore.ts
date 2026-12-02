@@ -79,6 +79,7 @@ function createInitialState(): GameState {
     upgrades: [],
     gameOverReason: null,
     isShopOpen: false,
+    lastPickupTimestamp: null,
   };
 }
 
@@ -371,6 +372,9 @@ export const useGameStore = create<GameStore>()((set, get) => ({
       state.activeOrder && prev <= state.activeOrder.pickupDeadlineMinutes && next > state.activeOrder.pickupDeadlineMinutes
     );
     const crossedPickup = PICKUP_TIMES.find((slot) => prev < slot && next >= slot);
+    const pickedCount = crossedPickup ? state.dispatchedPackages.length : 0;
+    const nextPackages = crossedPickup ? [] : state.dispatchedPackages;
+    const nextPickupTimestamp = crossedPickup ? Date.now() : state.lastPickupTimestamp;
 
     let nextFeedback = state.feedback;
     if (dayEnded) {
@@ -387,7 +391,13 @@ export const useGameStore = create<GameStore>()((set, get) => ({
       playSfx('warn');
       nextFeedback = { type: 'warning', message: `Order ${state.activeOrder.id} melewati batas pick-up ${formatGameTime(state.activeOrder.pickupDeadlineMinutes)}!` };
     } else if (crossedPickup) {
-      nextFeedback = { type: 'info', message: `Kurir pick-up ${formatGameTime(crossedPickup)} tiba!` };
+      nextFeedback = {
+        type: 'info',
+        message:
+          pickedCount > 0
+            ? `Kurir pick-up ${formatGameTime(crossedPickup)} mengangkut ${pickedCount} paket!`
+            : `Kurir pick-up ${formatGameTime(crossedPickup)} tiba!`,
+      };
     }
 
     const gameOver = detectGameOver(nextBalance, nextReputation, state.materialStock, state.upgrades);
@@ -398,6 +408,8 @@ export const useGameStore = create<GameStore>()((set, get) => ({
       balance: nextBalance,
       reputation: nextReputation,
       perfectStreak: nextStreak,
+      dispatchedPackages: nextPackages,
+      lastPickupTimestamp: nextPickupTimestamp,
       orderQueue: [...remainingQueue, ...replenished],
       orderSequence: nextSeq,
       gameOverReason: gameOver,
@@ -438,6 +450,7 @@ export const useGameStore = create<GameStore>()((set, get) => ({
       currentOrderMaterialCost: 0,
       lastDispatchResult: null,
       dispatchedPackages: [],
+      lastPickupTimestamp: null,
       orderQueue: generateInitialQueue(queueSize, state.orderSequence, DAY_START_MINUTES, nextDay),
       orderSequence: state.orderSequence + queueSize,
       dailyStats: createDailyStats(nextDay, state.balance, state.reputation),

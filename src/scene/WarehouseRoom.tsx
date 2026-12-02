@@ -2,6 +2,7 @@ import { memo } from 'react';
 import { BOX_CATALOG } from '../data/catalog';
 import { useGameStore } from '../store/useGameStore';
 import type { BoxSize } from '../types/game.types';
+import { CourierEffects } from './CourierEffects';
 import { WallDetails } from './WallDetails';
 import { CornerSupplies, StorageRack } from './WarehouseRacks';
 
@@ -144,6 +145,8 @@ export function WarehouseRoom() {
           />
         ))}
       </group>
+
+      <CourierEffects />
     </group>
   );
 }

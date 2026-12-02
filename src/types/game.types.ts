@@ -162,6 +162,7 @@ export interface GameState {
   upgrades: UpgradeId[];
   gameOverReason: GameOverReason;
   isShopOpen: boolean;
+  lastPickupTimestamp: number | null;
 }
 
 export interface GameActions {
