@@ -26,12 +26,13 @@ export function getNextPickupMinutes(currentMinutes: number): number {
   return PICKUP_TIMES.find((slot) => slot > currentMinutes) ?? DAY_END_MINUTES;
 }
 
-/** Assigns the upcoming pick-up slot, bumping to the next slot if < 35 in-game mins remain. */
-export function assignOrderDeadline(currentMinutes: number): number {
+/** Assigns the upcoming pick-up slot, enforcing >= 25m buffer for express and >= 45m for standard orders. */
+export function assignOrderDeadline(currentMinutes: number, isExpress = false): number {
+  const minBuffer = isExpress ? 25 : 45;
   const nextIndex = PICKUP_TIMES.findIndex((slot) => slot > currentMinutes);
   if (nextIndex === -1) return DAY_END_MINUTES;
   const nextSlot = PICKUP_TIMES[nextIndex];
-  if (nextSlot - currentMinutes < 35 && nextIndex + 1 < PICKUP_TIMES.length) {
+  if (nextSlot - currentMinutes < minBuffer && nextIndex + 1 < PICKUP_TIMES.length) {
     return PICKUP_TIMES[nextIndex + 1];
   }
   return nextSlot;

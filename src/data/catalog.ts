@@ -6,7 +6,7 @@ import type {
   Order,
   OrderItem,
 } from '../types/game.types';
-import { DAY_START_MINUTES, assignOrderDeadline, getNextPickupMinutes } from './time';
+import { DAY_START_MINUTES, assignOrderDeadline } from './time';
 
 export const INITIAL_BALANCE = 100_000;
 export const INITIAL_REPUTATION = 100;
@@ -213,7 +213,7 @@ export function generateOrder(sequenceNumber: number, currentMinutes = DAY_START
     hasFragile,
     isExpress,
     basePayout: isExpress ? Math.round((rawPayout * 1.5) / 500) * 500 : rawPayout,
-    pickupDeadlineMinutes: isExpress ? getNextPickupMinutes(currentMinutes) : assignOrderDeadline(currentMinutes),
+    pickupDeadlineMinutes: assignOrderDeadline(currentMinutes, isExpress),
   };
 }
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { INITIAL_BALANCE, INITIAL_MATERIAL_STOCK, INITIAL_REPUTATION, PENALTIES } from '../../data/catalog';
 import { WHOLESALE_BUNDLES, getBundlePrice, getDailyTarget, getWholesaleDiscount } from '../../data/shop';
-import { DAY_END_MINUTES, DAY_START_MINUTES, getDaylightPalette } from '../../data/time';
+import { DAY_END_MINUTES, DAY_START_MINUTES, assignOrderDeadline, getDaylightPalette } from '../../data/time';
 import type { GameState } from '../../types/game.types';
 import { computeTimeTick } from '../tickHelpers';
 
@@ -73,6 +73,13 @@ describe('shop & daylight helpers', () => {
     expect(morning.bgColor).toBe('#dce8f5');
     expect(noon.sunIntensity).toBeCloseTo(1.6);
     expect(sunset.sunColor).toBe('#ffb870');
+  });
+
+  it('enforces fair minimum deadline buffer for express and standard orders', () => {
+    expect(assignOrderDeadline(598, true)).toBe(720); // 09:58 (< 25m to 10:00) bumps to 12:00
+    expect(assignOrderDeadline(565, true)).toBe(600); // 09:25 (35m left >= 25m) stays 10:00
+    expect(assignOrderDeadline(565, false)).toBe(720); // 09:25 (< 45m) standard bumps to 12:00
+    expect(assignOrderDeadline(1015, true)).toBe(DAY_END_MINUTES); // caps at 17:00
   });
 });
 
