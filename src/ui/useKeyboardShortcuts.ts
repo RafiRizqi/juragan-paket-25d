@@ -20,6 +20,9 @@ export function useKeyboardShortcuts(): void {
         } else if (s.isShopOpen) {
           e.preventDefault();
           s.setShopOpen(false);
+        } else if (s.isTimePaused) {
+          e.preventDefault();
+          s.toggleTimePause();
         }
         return;
       }
@@ -37,6 +40,7 @@ export function useKeyboardShortcuts(): void {
         s.toggleTimePause();
         return;
       }
+      if (s.isTimePaused) return;
 
       if (key === '1' || key === '2' || key === '3') {
         const size = NUMBER_TO_BOX[key];

@@ -4,6 +4,7 @@ import { DailySummaryModal } from './ui/DailySummaryModal';
 import { FloatingPopups } from './ui/FloatingPopups';
 import { HelpModal } from './ui/HelpModal';
 import { OrderTicket } from './ui/OrderTicket';
+import { PauseOverlay } from './ui/PauseOverlay';
 import { ShopModal } from './ui/ShopModal';
 import { TopHud } from './ui/TopHud';
 import { useKeyboardShortcuts } from './ui/useKeyboardShortcuts';
@@ -18,6 +19,7 @@ export default function App() {
       <OrderTicket />
       <FloatingPopups />
       <ActionDock />
+      <PauseOverlay />
       <DailySummaryModal />
       <ShopModal />
       <HelpModal />

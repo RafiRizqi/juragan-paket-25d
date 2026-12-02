@@ -202,3 +202,27 @@ describe('cancelActiveOrder', () => {
     expect(next.gameOverReason).toBeNull();
   });
 });
+
+describe('pause guard', () => {
+  it('blocks packing actions while paused and resumes after toggleTimePause', () => {
+    useGameStore.getState().resetGame();
+    const firstOrderId = useGameStore.getState().orderQueue[0].id;
+    useGameStore.getState().toggleTimePause();
+    expect(useGameStore.getState().isTimePaused).toBe(true);
+
+    useGameStore.getState().takeOrder(firstOrderId);
+    expect(useGameStore.getState().step).toBe('IDLE');
+
+    useGameStore.getState().toggleTimePause();
+    useGameStore.getState().takeOrder(firstOrderId);
+    expect(useGameStore.getState().step).toBe('SELECT_BOX');
+
+    useGameStore.getState().toggleTimePause();
+    useGameStore.getState().selectBox('S');
+    expect(useGameStore.getState().step).toBe('SELECT_BOX');
+
+    useGameStore.getState().toggleTimePause();
+    useGameStore.getState().selectBox('S');
+    expect(useGameStore.getState().step).toBe('INSERT_ITEMS');
+  });
+});

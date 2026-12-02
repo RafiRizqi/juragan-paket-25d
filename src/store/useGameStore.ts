@@ -34,6 +34,8 @@ const GUIDE_STORAGE_KEY = 'jp25d_seen_guide';
 const hasSeenGuide = typeof window !== 'undefined' && window.localStorage.getItem(GUIDE_STORAGE_KEY) === '1';
 
 const clampReputation = (value: number): number => Math.max(0, Math.min(100, value));
+const isPackingBlocked = (s: GameState): boolean =>
+  s.isDayEnded || s.isTimePaused || s.isShopOpen || s.isHelpOpen || Boolean(s.gameOverReason);
 
 function createDailyStats(day: number, startBalance: number, startReputation: number): DailyStats {
   const { targetOrders, targetBonus } = getDailyTarget(day);
@@ -93,8 +95,9 @@ export const useGameStore = create<GameStore>()(
       ...createInitialState(!hasSeenGuide),
 
   takeOrder: (orderId) => {
-    const { step, orderQueue, orderSequence, currentTimeMinutes, dayNumber, isDayEnded, gameOverReason } = get();
-    if (isDayEnded || gameOverReason || (step !== 'IDLE' && step !== 'DISPATCHED')) return;
+    const state = get();
+    const { step, orderQueue, orderSequence, currentTimeMinutes, dayNumber } = state;
+    if (isPackingBlocked(state) || (step !== 'IDLE' && step !== 'DISPATCHED')) return;
     const chosenOrder = orderQueue.find((o) => o.id === orderId);
     if (!chosenOrder) return;
     playSfx('click');
@@ -118,7 +121,7 @@ export const useGameStore = create<GameStore>()(
 
   selectBox: (size) => {
     const state = get();
-    if (state.isDayEnded || state.gameOverReason || state.step !== 'SELECT_BOX' || !state.activeOrder) return;
+    if (isPackingBlocked(state) || state.step !== 'SELECT_BOX' || !state.activeOrder) return;
     const box = BOX_CATALOG[size];
     const spent = consumeMaterial(state, boxSizeToMaterialKey(size), box.label);
     if ('type' in spent) {
@@ -152,7 +155,7 @@ export const useGameStore = create<GameStore>()(
   changeBox: (newSize) => {
     const state = get();
     const canChange = state.step === 'INSERT_ITEMS' || state.step === 'WRAP_BUBBLE' || state.step === 'SEAL_TAPE';
-    if (state.isDayEnded || state.gameOverReason || !canChange || !state.activeOrder || newSize === state.selectedBox) return;
+    if (isPackingBlocked(state) || !canChange || !state.activeOrder || newSize === state.selectedBox) return;
     const box = BOX_CATALOG[newSize];
     const spent = consumeMaterial(state, boxSizeToMaterialKey(newSize), box.label);
     if ('type' in spent) {
@@ -178,8 +181,9 @@ export const useGameStore = create<GameStore>()(
   },
 
   insertItem: (instanceId) => {
-    const { step, activeOrder, insertedItemIds, isDayEnded, gameOverReason } = get();
-    if (isDayEnded || gameOverReason || step !== 'INSERT_ITEMS' || !activeOrder) return;
+    const state = get();
+    const { step, activeOrder, insertedItemIds } = state;
+    if (isPackingBlocked(state) || step !== 'INSERT_ITEMS' || !activeOrder) return;
     if (!activeOrder.items.some((item) => item.instanceId === instanceId) || insertedItemIds.includes(instanceId)) return;
 
     playSfx('pop');
@@ -201,7 +205,7 @@ export const useGameStore = create<GameStore>()(
 
   applyBubbleWrap: () => {
     const state = get();
-    if (state.isDayEnded || state.gameOverReason || state.step !== 'WRAP_BUBBLE') return;
+    if (isPackingBlocked(state) || state.step !== 'WRAP_BUBBLE') return;
     const spent = consumeMaterial(state, 'bubbleWrap', 'Bubble Wrap');
     if ('type' in spent) {
       playSfx('error');
@@ -233,15 +237,15 @@ export const useGameStore = create<GameStore>()(
 
   skipBubbleWrap: () => {
     const state = get();
-    if (state.isDayEnded || state.gameOverReason || state.step !== 'WRAP_BUBBLE') return;
+    if (isPackingBlocked(state) || state.step !== 'WRAP_BUBBLE') return;
     playSfx('click');
     set({ isBubbleWrapped: false, step: 'SEAL_TAPE', feedback: { type: 'info', message: 'Bubble wrap dilewati. Silakan lakban kardus.' } });
   },
 
   sealTape: () => {
     const state = get();
-    const { step, activeOrder, selectedBox, isDayEnded, gameOverReason } = state;
-    if (isDayEnded || gameOverReason || step !== 'SEAL_TAPE' || !activeOrder || !selectedBox) return;
+    const { step, activeOrder, selectedBox } = state;
+    if (isPackingBlocked(state) || step !== 'SEAL_TAPE' || !activeOrder || !selectedBox) return;
 
     if (isBoxTooSmall(selectedBox, activeOrder.totalVolume)) {
       playSfx('error');
@@ -272,7 +276,7 @@ export const useGameStore = create<GameStore>()(
 
   printLabelAndDispatch: () => {
     const state = get();
-    if (state.isDayEnded || state.gameOverReason || state.step !== 'PRINT_LABEL' || !state.activeOrder || !state.selectedBox || !state.isTapeSealed) return;
+    if (isPackingBlocked(state) || state.step !== 'PRINT_LABEL' || !state.activeOrder || !state.selectedBox || !state.isTapeSealed) return;
 
     const { result, pkg, finalPayout, reputationDelta, nextStreak, streakBonus, isLate, penaltySum } = evaluateDispatch(state);
     const nextBalance = state.balance + finalPayout;
@@ -416,8 +420,8 @@ export const useGameStore = create<GameStore>()(
 
   cancelActiveOrder: () => {
     const state = get();
-    const { isDayEnded, gameOverReason, activeOrder, step } = state;
-    if (isDayEnded || gameOverReason || !activeOrder || step === 'IDLE' || step === 'DISPATCHED' || step === 'PRINT_LABEL') {
+    const { activeOrder, step } = state;
+    if (isPackingBlocked(state) || !activeOrder || step === 'IDLE' || step === 'DISPATCHED' || step === 'PRINT_LABEL') {
       return;
     }
     const nextReputation = clampReputation(state.reputation + PENALTIES.CANCEL_ORDER_REPUTATION);
