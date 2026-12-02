@@ -5,7 +5,6 @@ import {
   INITIAL_BALANCE,
   INITIAL_MATERIAL_STOCK,
   INITIAL_REPUTATION,
-  PENALTIES,
   boxSizeToMaterialKey,
   generateInitialQueue,
   generateOrder,
@@ -19,15 +18,14 @@ import {
   getMaxQueueSize,
 } from '../data/shop';
 import {
-  DAY_END_MINUTES,
   DAY_START_MINUTES,
-  PICKUP_TIMES,
   TIME_MINUTES_PER_REAL_SECOND,
   formatGameTime,
 } from '../data/time';
 import type { DailyStats, GameState, GameStore } from '../types/game.types';
 import { playSfx } from '../utils/sfx';
 import { consumeMaterial, detectGameOver, evaluateDispatch } from './packingHelpers';
+import { computeTimeTick } from './tickHelpers';
 
 export type { GameActions, GameState, GameStore } from '../types/game.types';
 
@@ -356,90 +354,10 @@ export const useGameStore = create<GameStore>()(
   },
 
   tickTime: (deltaMinutes = TIME_MINUTES_PER_REAL_SECOND) => {
-    const state = get();
-    if (state.isTimePaused || state.isDayEnded || state.isShopOpen || state.isHelpOpen || state.gameOverReason) return;
-
-    const prev = state.currentTimeMinutes;
-    const next = Math.min(DAY_END_MINUTES, prev + deltaMinutes);
-    const dayEnded = next >= DAY_END_MINUTES;
-
-    const expired = state.orderQueue.filter((o) => o.pickupDeadlineMinutes <= next && o.pickupDeadlineMinutes < DAY_END_MINUTES);
-    const remainingQueue = state.orderQueue.filter((o) => !(o.pickupDeadlineMinutes <= next && o.pickupDeadlineMinutes < DAY_END_MINUTES));
-
-    let nextSeq = state.orderSequence;
-    const replenished = !dayEnded
-      ? Array.from({ length: expired.length }, () => generateOrder(nextSeq++, next, state.dayNumber))
-      : [];
-
-    const missedCount = expired.length;
-    const missedFine = missedCount * PENALTIES.LATE_DELIVERY_FEE;
-    const missedRep = missedCount * PENALTIES.LATE_DELIVERY_REPUTATION;
-    let nextBalance = Math.max(0, state.balance - missedFine);
-    let nextReputation = clampReputation(state.reputation + missedRep);
-    const nextStreak = missedCount > 0 ? 0 : state.perfectStreak;
-
-    let targetMet = state.dailyStats.targetMet;
-    if (dayEnded && !targetMet && state.dailyStats.ordersCompleted >= state.dailyStats.targetOrders) {
-      targetMet = true;
-      nextBalance += state.dailyStats.targetBonus;
-      nextReputation = clampReputation(nextReputation + 5);
-      playSfx('cash');
-    }
-
-    const activeJustExpired = Boolean(
-      state.activeOrder && prev <= state.activeOrder.pickupDeadlineMinutes && next > state.activeOrder.pickupDeadlineMinutes
-    );
-    const crossedPickup = PICKUP_TIMES.find((slot) => prev < slot && next >= slot);
-    const pickedCount = crossedPickup ? state.dispatchedPackages.length : 0;
-    const nextPackages = crossedPickup ? [] : state.dispatchedPackages;
-    const nextPickupTimestamp = crossedPickup ? Date.now() : state.lastPickupTimestamp;
-
-    let nextFeedback = state.feedback;
-    if (dayEnded) {
-      nextFeedback = {
-        type: targetMet ? 'success' : 'info',
-        message: targetMet
-          ? `Target harian tercapai! Bonus +Rp ${state.dailyStats.targetBonus.toLocaleString('id-ID')} & +5 reputasi.`
-          : 'Jam operasional berakhir (17:00). Lihat Ringkasan Pendapatan Harian.',
-      };
-    } else if (missedCount > 0) {
-      playSfx('error');
-      nextFeedback = { type: 'error', message: `${missedCount} order antrean lewat jam pick-up! Denda Rp ${missedFine.toLocaleString('id-ID')} & reputasi ${missedRep}.` };
-    } else if (activeJustExpired && state.activeOrder) {
-      playSfx('warn');
-      nextFeedback = { type: 'warning', message: `Order ${state.activeOrder.id} melewati batas pick-up ${formatGameTime(state.activeOrder.pickupDeadlineMinutes)}!` };
-    } else if (crossedPickup) {
-      nextFeedback = {
-        type: 'info',
-        message:
-          pickedCount > 0
-            ? `Kurir pick-up ${formatGameTime(crossedPickup)} mengangkut ${pickedCount} paket!`
-            : `Kurir pick-up ${formatGameTime(crossedPickup)} tiba!`,
-      };
-    }
-
-    const gameOver = detectGameOver(nextBalance, nextReputation, state.materialStock, state.upgrades);
-
-    set({
-      currentTimeMinutes: next,
-      isDayEnded: dayEnded,
-      balance: nextBalance,
-      reputation: nextReputation,
-      perfectStreak: nextStreak,
-      dispatchedPackages: nextPackages,
-      lastPickupTimestamp: nextPickupTimestamp,
-      orderQueue: [...remainingQueue, ...replenished],
-      orderSequence: nextSeq,
-      gameOverReason: gameOver,
-      dailyStats: {
-        ...state.dailyStats,
-        lateOrders: state.dailyStats.lateOrders + missedCount,
-        lateFineExpenses: state.dailyStats.lateFineExpenses + missedFine,
-        penaltyDeductions: state.dailyStats.penaltyDeductions + missedFine,
-        targetMet,
-      },
-      feedback: nextFeedback,
-    });
+    const outcome = computeTimeTick(get(), deltaMinutes);
+    if (!outcome) return;
+    if (outcome.sfx) playSfx(outcome.sfx);
+    set(outcome.patch);
   },
 
   toggleTimePause: () => {
