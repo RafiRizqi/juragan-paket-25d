@@ -175,6 +175,7 @@ export interface GameActions {
   skipBubbleWrap: () => void;
   sealTape: () => void;
   printLabelAndDispatch: () => void;
+  cancelActiveOrder: () => void;
   returnToIdle: () => void;
   restockMaterial: (key: MaterialKey, quantity: number) => void;
   buyWholesaleBundle: (key: MaterialKey) => void;

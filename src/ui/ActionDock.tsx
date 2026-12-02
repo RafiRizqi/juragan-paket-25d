@@ -1,4 +1,4 @@
-import { Box, Layers, Lock, PackagePlus, Printer, ShieldAlert, SkipForward } from 'lucide-react';
+import { Box, Layers, Lock, PackagePlus, Printer, ShieldAlert, SkipForward, XCircle } from 'lucide-react';
 import { BOX_CATALOG, boxSizeToMaterialKey, isBoxTooSmall } from '../data/catalog';
 import { getRetailUnitCost } from '../data/shop';
 import { useGameStore } from '../store/useGameStore';
@@ -19,6 +19,7 @@ const Kbd = ({ label }: { label: string }) => (
 
 export function ActionDock() {
   const step = useGameStore((s) => s.step);
+  const balance = useGameStore((s) => s.balance);
   const orderQueue = useGameStore((s) => s.orderQueue);
   const activeOrder = useGameStore((s) => s.activeOrder);
   const selectedBox = useGameStore((s) => s.selectedBox);
@@ -32,14 +33,36 @@ export function ActionDock() {
   const skipBubbleWrap = useGameStore((s) => s.skipBubbleWrap);
   const sealTape = useGameStore((s) => s.sealTape);
   const printLabelAndDispatch = useGameStore((s) => s.printLabelAndDispatch);
+  const cancelActiveOrder = useGameStore((s) => s.cancelActiveOrder);
   const returnToIdle = useGameStore((s) => s.returnToIdle);
 
   const nextOrder = orderQueue[0];
   const tooSmall = Boolean(selectedBox && activeOrder && isBoxTooSmall(selectedBox, activeOrder.totalVolume));
+  const stuckUndersized = Boolean(
+    tooSmall &&
+      activeOrder &&
+      !BOX_SIZES.some(
+        (sz) => !isBoxTooSmall(sz, activeOrder.totalVolume) && (materialStock[boxSizeToMaterialKey(sz)] > 0 || balance >= BOX_CATALOG[sz].cost)
+      )
+  );
   const stepIdx = PACKING_STEPS.findIndex((s) => s.key === step);
   const bubbleStock = materialStock.bubbleWrap;
   const tapeStock = materialStock.tapeAndLabel;
   const tapeRetail = getRetailUnitCost('tapeAndLabel', upgrades);
+
+  const cancelBtn = (
+    <button
+      type="button"
+      onClick={cancelActiveOrder}
+      title="Batalkan order aktif (-5 reputasi)"
+      className={`flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-bold transition ${
+        stuckUndersized ? 'bg-rose-600 text-white ring-2 ring-rose-300 hover:bg-rose-500' : 'bg-white/10 text-slate-300 hover:bg-rose-500/30 hover:text-rose-200'
+      }`}
+    >
+      <XCircle className="h-3.5 w-3.5" />
+      <span>Batal (-5 Rep)</span>
+    </button>
+  );
 
   const renderChangeBoxBar = (highlight: boolean) => (
     <div className={`flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs ${highlight ? 'bg-rose-500/25 ring-1 ring-rose-400' : 'bg-white/10'}`}>
@@ -52,9 +75,7 @@ export function ActionDock() {
             type="button"
             disabled={size === selectedBox}
             onClick={() => changeBox(size)}
-            className={`rounded-lg px-2 py-1 font-bold transition ${
-              size === selectedBox ? 'cursor-not-allowed bg-white/10 text-slate-500' : 'bg-white/15 text-white hover:bg-amber-500 hover:text-slate-950'
-            }`}
+            className={`rounded-lg px-2 py-1 font-bold transition ${size === selectedBox ? 'cursor-not-allowed bg-white/10 text-slate-500' : 'bg-white/15 text-white hover:bg-amber-500 hover:text-slate-950'}`}
           >
             {size} ({stock > 0 ? `Stok ${stock}` : `Rp ${BOX_CATALOG[size].cost.toLocaleString('id-ID')}`})
           </button>
@@ -89,7 +110,7 @@ export function ActionDock() {
       )}
 
       {step === 'SELECT_BOX' && activeOrder && (
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
           <div className="text-xs">
             <div className="font-semibold text-slate-300">Pilih Kardus:</div>
             <div className="font-bold text-amber-300">Total Vol: {activeOrder.totalVolume}</div>
@@ -101,27 +122,24 @@ export function ActionDock() {
               <button key={size} type="button" onClick={() => selectBox(size)} className="flex items-center gap-2 rounded-xl bg-white/10 px-3 py-2 text-left text-xs transition hover:bg-amber-500 hover:text-slate-950">
                 <Box className="h-4 w-4 shrink-0" />
                 <div>
-                  <div className="flex items-center gap-1.5 font-bold">
-                    <span>{box.label} • Kap. {box.capacity}</span>
-                    <Kbd label={String(idx + 1)} />
-                  </div>
-                  <div className={`text-[11px] ${stock > 0 ? 'text-emerald-300' : 'text-amber-300'}`}>
-                    {stock > 0 ? `Stok ${stock} (Gratis)` : `Eceran Rp ${box.cost.toLocaleString('id-ID')}`}
-                  </div>
+                  <div className="flex items-center gap-1.5 font-bold"><span>{box.label} • Kap. {box.capacity}</span><Kbd label={String(idx + 1)} /></div>
+                  <div className={`text-[11px] ${stock > 0 ? 'text-emerald-300' : 'text-amber-300'}`}>{stock > 0 ? `Stok ${stock} (Gratis)` : `Eceran Rp ${box.cost.toLocaleString('id-ID')}`}</div>
                 </div>
               </button>
             );
           })}
+          {cancelBtn}
         </div>
       )}
 
       {step === 'INSERT_ITEMS' && activeOrder && (
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
           <div className="flex items-center gap-2 rounded-xl bg-amber-500/20 px-3 py-1.5 text-xs font-semibold text-amber-200">
             <span>{insertedItemIds.length}/{activeOrder.items.length} barang masuk — Klik item di meja / Resi</span>
             <Kbd label="Space" />
           </div>
           {renderChangeBoxBar(false)}
+          {cancelBtn}
         </div>
       )}
 
@@ -136,11 +154,10 @@ export function ActionDock() {
             <SkipForward className="h-3.5 w-3.5" />
             <span>Lewati</span>
             <Kbd label="X" />
-            {activeOrder.hasFragile && (
-              <span className="inline-flex items-center gap-0.5 rounded bg-rose-500/80 px-1.5 py-0.5 text-[10px] font-bold text-white"><ShieldAlert className="h-3 w-3" /> Fragile!</span>
-            )}
+            {activeOrder.hasFragile && <span className="inline-flex items-center gap-0.5 rounded bg-rose-500/80 px-1.5 py-0.5 text-[10px] font-bold text-white"><ShieldAlert className="h-3 w-3" /> Fragile!</span>}
           </button>
           {renderChangeBoxBar(false)}
+          {cancelBtn}
         </div>
       )}
 
@@ -152,6 +169,7 @@ export function ActionDock() {
             <Kbd label="Space" />
           </button>
           {renderChangeBoxBar(tooSmall)}
+          {cancelBtn}
         </div>
       )}
 
@@ -172,9 +190,7 @@ export function ActionDock() {
               <Kbd label="Space" />
             </button>
           )}
-          <button type="button" onClick={returnToIdle} className="rounded-xl bg-white/10 px-3.5 py-2 text-xs font-semibold text-slate-200 transition hover:bg-white/20">
-            Antrean
-          </button>
+          <button type="button" onClick={returnToIdle} className="rounded-xl bg-white/10 px-3.5 py-2 text-xs font-semibold text-slate-200 transition hover:bg-white/20">Antrean</button>
         </div>
       )}
     </div>

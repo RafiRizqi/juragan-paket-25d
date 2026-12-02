@@ -5,6 +5,7 @@ import {
   INITIAL_BALANCE,
   INITIAL_MATERIAL_STOCK,
   INITIAL_REPUTATION,
+  PENALTIES,
   boxSizeToMaterialKey,
   generateInitialQueue,
   generateOrder,
@@ -125,7 +126,12 @@ export const useGameStore = create<GameStore>()(
       return set({ feedback: spent });
     }
     playSfx('click');
-    const gameOver = detectGameOver(spent.balance, state.reputation, spent.materialStock, state.upgrades);
+    const gameOver = detectGameOver(spent.balance, state.reputation, spent.materialStock, state.upgrades, {
+      step: 'INSERT_ITEMS',
+      activeOrder: state.activeOrder,
+      selectedBox: size,
+      isTapeSealed: false,
+    });
     set({
       balance: spent.balance,
       materialStock: spent.materialStock,
@@ -154,12 +160,19 @@ export const useGameStore = create<GameStore>()(
       return set({ feedback: spent });
     }
     playSfx('click');
+    const gameOver = detectGameOver(spent.balance, state.reputation, spent.materialStock, state.upgrades, {
+      step: state.step,
+      activeOrder: state.activeOrder,
+      selectedBox: newSize,
+      isTapeSealed: false,
+    });
     set({
       balance: spent.balance,
       materialStock: spent.materialStock,
       currentOrderMaterialCost: spent.currentOrderMaterialCost,
       dailyStats: spent.dailyStats,
       selectedBox: newSize,
+      gameOverReason: gameOver,
       feedback: { type: 'warning', message: `Kardus diganti ke ${box.label}. Material sebelumnya hangus.` },
     });
   },
@@ -195,6 +208,12 @@ export const useGameStore = create<GameStore>()(
       return set({ feedback: spent });
     }
     playSfx('bubble');
+    const gameOver = detectGameOver(spent.balance, state.reputation, spent.materialStock, state.upgrades, {
+      step: 'SEAL_TAPE',
+      activeOrder: state.activeOrder,
+      selectedBox: state.selectedBox,
+      isTapeSealed: false,
+    });
     set({
       balance: spent.balance,
       materialStock: spent.materialStock,
@@ -202,6 +221,7 @@ export const useGameStore = create<GameStore>()(
       dailyStats: spent.dailyStats,
       isBubbleWrapped: true,
       step: 'SEAL_TAPE',
+      gameOverReason: gameOver,
       feedback: {
         type: spent.usedRetail ? 'warning' : 'info',
         message: spent.usedRetail
@@ -391,6 +411,33 @@ export const useGameStore = create<GameStore>()(
       orderSequence: state.orderSequence + queueSize,
       dailyStats: createDailyStats(nextDay, state.balance, state.reputation),
       feedback: { type: 'info', message: `Hari ke-${nextDay} dimulai! Target: ${getDailyTarget(nextDay).targetOrders} paket.` },
+    });
+  },
+
+  cancelActiveOrder: () => {
+    const state = get();
+    const { isDayEnded, gameOverReason, activeOrder, step } = state;
+    if (isDayEnded || gameOverReason || !activeOrder || step === 'IDLE' || step === 'DISPATCHED' || step === 'PRINT_LABEL') {
+      return;
+    }
+    const nextReputation = clampReputation(state.reputation + PENALTIES.CANCEL_ORDER_REPUTATION);
+    const gameOver = detectGameOver(state.balance, nextReputation, state.materialStock, state.upgrades);
+    playSfx('warn');
+    set({
+      reputation: nextReputation,
+      perfectStreak: 0,
+      activeOrder: null,
+      selectedBox: null,
+      insertedItemIds: [],
+      isBubbleWrapped: false,
+      isTapeSealed: false,
+      currentOrderMaterialCost: 0,
+      step: 'IDLE',
+      gameOverReason: gameOver,
+      feedback: {
+        type: 'warning',
+        message: `Order ${activeOrder.id} dibatalkan (-5 reputasi). Material terpakai hangus.`,
+      },
     });
   },
 

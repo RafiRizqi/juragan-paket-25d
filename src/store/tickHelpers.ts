@@ -84,7 +84,12 @@ export function computeTimeTick(state: GameState, deltaMinutes: number): TickOut
     };
   }
 
-  const gameOver = detectGameOver(nextBalance, nextReputation, state.materialStock, state.upgrades);
+  const gameOver = detectGameOver(nextBalance, nextReputation, state.materialStock, state.upgrades, {
+    step: state.step,
+    activeOrder: state.activeOrder,
+    selectedBox: state.selectedBox,
+    isTapeSealed: state.isTapeSealed,
+  });
 
   return {
     sfx,

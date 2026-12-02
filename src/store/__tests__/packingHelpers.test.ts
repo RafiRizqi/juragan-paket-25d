@@ -12,6 +12,7 @@ import { getDailyTarget } from '../../data/shop';
 import { DAY_START_MINUTES } from '../../data/time';
 import type { GameState, Order } from '../../types/game.types';
 import { consumeMaterial, detectGameOver, evaluateDispatch } from '../packingHelpers';
+import { useGameStore } from '../useGameStore';
 
 function makeOrder(overrides: Partial<Order> = {}): Order {
   const item = ITEM_CATALOG[0]; // Kaos Polos: size 1, non-fragile, baseValue 4000
@@ -163,6 +164,41 @@ describe('detectGameOver', () => {
   it('detects REPUTATION_ZERO and BANKRUPT states accurately', () => {
     expect(detectGameOver(50_000, 0, INITIAL_MATERIAL_STOCK, [])).toBe('REPUTATION_ZERO');
     expect(detectGameOver(1_000, 50, { boxS: 0, boxM: 0, boxL: 0, bubbleWrap: 0, tapeAndLabel: 5 }, [])).toBe('BANKRUPT');
+    expect(detectGameOver(1_500, 50, { boxS: 0, boxM: 0, boxL: 0, bubbleWrap: 0, tapeAndLabel: 0 }, [])).toBe('BANKRUPT');
     expect(detectGameOver(1_000, 50, INITIAL_MATERIAL_STOCK, [])).toBeNull();
+  });
+
+  it('does not trigger false BANKRUPT mid-order when using the last box or in PRINT_LABEL', () => {
+    const emptyBoxes = { boxS: 0, boxM: 0, boxL: 0, bubbleWrap: 0, tapeAndLabel: 1 };
+    const fittingCtx = { step: 'INSERT_ITEMS' as const, activeOrder: makeOrder({ totalVolume: 2 }), selectedBox: 'S' as const, isTapeSealed: false };
+    expect(detectGameOver(0, 80, emptyBoxes, [], fittingCtx)).toBeNull();
+
+    const sealedZeroAll = { boxS: 0, boxM: 0, boxL: 0, bubbleWrap: 0, tapeAndLabel: 0 };
+    const printCtx = { step: 'PRINT_LABEL' as const, activeOrder: makeOrder(), selectedBox: 'S' as const, isTapeSealed: true };
+    expect(detectGameOver(0, 80, sealedZeroAll, [], printCtx)).toBeNull();
+  });
+});
+
+describe('cancelActiveOrder', () => {
+  it('escapes undersized box soft-lock, deducts 5 reputation, and resets streak', () => {
+    useGameStore.getState().resetGame();
+    const order = makeOrder({ id: 'RESI-9999', totalVolume: 7 });
+    useGameStore.setState({
+      balance: 0,
+      reputation: 80,
+      perfectStreak: 4,
+      step: 'SEAL_TAPE',
+      activeOrder: order,
+      selectedBox: 'S',
+      materialStock: { boxS: 1, boxM: 0, boxL: 0, bubbleWrap: 0, tapeAndLabel: 2 },
+    });
+
+    useGameStore.getState().cancelActiveOrder();
+    const next = useGameStore.getState();
+    expect(next.step).toBe('IDLE');
+    expect(next.activeOrder).toBeNull();
+    expect(next.reputation).toBe(75);
+    expect(next.perfectStreak).toBe(0);
+    expect(next.gameOverReason).toBeNull();
   });
 });

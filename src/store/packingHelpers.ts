@@ -1,8 +1,11 @@
 import {
+  BOX_CATALOG,
   MATERIAL_COSTS,
   PENALTIES,
+  boxSizeToMaterialKey,
   getRecommendedBoxSize,
   isBoxOversized,
+  isBoxTooSmall,
 } from '../data/catalog';
 import { getRetailUnitCost, getStreakBonus, getWholesaleDiscount } from '../data/shop';
 import { formatGameTime } from '../data/time';
@@ -56,16 +59,40 @@ export function consumeMaterial(state: GameState, key: MaterialKey, label: strin
   };
 }
 
+export type ActivePackingContext = Pick<GameState, 'step' | 'activeOrder' | 'selectedBox' | 'isTapeSealed'>;
+
 export function detectGameOver(
   balance: number,
   reputation: number,
   stock: MaterialStock,
-  upgrades: UpgradeId[]
+  upgrades: UpgradeId[],
+  activeContext?: ActivePackingContext
 ): GameOverReason {
   if (reputation <= 0) return 'REPUTATION_ZERO';
+  const tapeCost = getRetailUnitCost('tapeAndLabel', upgrades);
+  const canSeal = stock.tapeAndLabel > 0 || balance >= tapeCost;
+
+  if (activeContext?.activeOrder && activeContext.step !== 'IDLE' && activeContext.step !== 'DISPATCHED') {
+    if (activeContext.step === 'PRINT_LABEL' && activeContext.isTapeSealed) return null;
+    if (activeContext.selectedBox && !isBoxTooSmall(activeContext.selectedBox, activeContext.activeOrder.totalVolume)) {
+      return canSeal ? null : 'BANKRUPT';
+    }
+    if (!canSeal) return 'BANKRUPT';
+    const hasFittingBox = (['S', 'M', 'L'] as const).some((size) => {
+      if (isBoxTooSmall(size, activeContext.activeOrder!.totalVolume)) return false;
+      const key = boxSizeToMaterialKey(size);
+      if (stock[key] > 0) return true;
+      return balance >= BOX_CATALOG[size].cost + (stock.tapeAndLabel > 0 ? 0 : tapeCost);
+    });
+    if (hasFittingBox) return null;
+  }
+
+  if (!canSeal) return 'BANKRUPT';
   const hasAnyBox = stock.boxS > 0 || stock.boxM > 0 || stock.boxL > 0;
-  if (!hasAnyBox && balance < MATERIAL_COSTS.boxS) return 'BANKRUPT';
-  if (stock.tapeAndLabel === 0 && balance < getRetailUnitCost('tapeAndLabel', upgrades)) return 'BANKRUPT';
+  if (!hasAnyBox) {
+    const minCashNeeded = MATERIAL_COSTS.boxS + (stock.tapeAndLabel > 0 ? 0 : tapeCost);
+    if (balance < minCashNeeded) return 'BANKRUPT';
+  }
   return null;
 }
 
